@@ -75,7 +75,7 @@ describe('Verhalten des anonymen Clients', () => {
         expect(hotels.data).toHaveLength(1);
         expect(kategorien.data).toHaveLength(3);
         expect(preise.data).toHaveLength(1);
-        expect(bilder.data).toHaveLength(2);
+        expect(bilder.data).toHaveLength(3);
     });
 
     it('darf die drei öffentlichen Funktionen aufrufen — und sonst keine', async () => {

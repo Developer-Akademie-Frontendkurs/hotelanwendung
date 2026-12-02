@@ -1,6 +1,7 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { anonClient, serviceClient } from './helpers/clients';
-import { createFixture, isoDay, type Fixture } from './helpers/fixtures';
+import { adminCredentials, anonClient, serviceClient, signInClient } from './helpers/clients';
+import { createAuthUser, createFixture, isoDay, type AuthUser, type Fixture } from './helpers/fixtures';
 
 /**
  * Die vier Fälle aus dem „Fertig, wenn" der Phase 5 — plus die Maskierung aus E28.
@@ -218,6 +219,89 @@ describe('Fall 4: Nacht ohne Preiszeile (E25)', () => {
         const row = (data as { is_bookable: boolean; total_amount_cents: number | null }[])[0];
         expect(row?.is_bookable).toBe(false);
         expect(row?.total_amount_cents).toBeNull();
+    });
+});
+
+/**
+ * The staff branch of E28/E37, tested for the first time (E53).
+ *
+ * Until phase 11 is_staff() was always false, so the fine reasons and numbers were
+ * dead code (E38). Now a signed-in staff member sees them; anon and a signed-in guest
+ * still get the masked answer. Same night without a price as in case 4.
+ */
+describe('Fall 4 aus Sicht des Personals (E28, E37, E53)', () => {
+    let fixture: Fixture;
+    let guest: AuthUser;
+    let adminClient: SupabaseClient;
+    let guestClient: SupabaseClient;
+    const NIGHT = isoDay(80);
+    const NEXT = isoDay(81);
+
+    beforeAll(async () => {
+        fixture = await createFixture({ roomCount: 2, maxOccupancy: 2, withRatePlan: true });
+        await serviceClient.from('room_type_rates').insert({
+            room_type_id: fixture.roomTypeId,
+            rate_plan_id: fixture.ratePlanId,
+            valid_from: isoDay(0),
+            valid_to: isoDay(60),
+            amount_cents: 12000,
+        });
+        guest = await createAuthUser();
+        [adminClient, guestClient] = await Promise.all([signInClient(adminCredentials.email, adminCredentials.password), signInClient(guest.email, guest.password)]);
+    });
+
+    afterAll(async () => {
+        await Promise.all([fixture.cleanup(), guest.cleanup()]);
+    });
+
+    async function calendarNight(client: SupabaseClient): Promise<CalendarRow> {
+        const { data, error } = await client.rpc('availability_calendar', {
+            p_from: NIGHT,
+            p_to: NEXT,
+            p_adults: 2,
+            p_room_type_id: fixture.roomTypeId,
+            p_hotel_id: fixture.hotelId,
+        });
+        expect(error).toBeNull();
+        return (data as CalendarRow[])[0] as CalendarRow;
+    }
+
+    async function searchResult(client: SupabaseClient): Promise<{ is_bookable: boolean; rooms_free: number | null; unavailable_reason: string | null }> {
+        const { data, error } = await client.rpc('search_availability', {
+            p_check_in: isoDay(79),
+            p_check_out: isoDay(82),
+            p_adults: 2,
+            p_hotel_id: fixture.hotelId,
+        });
+        expect(error).toBeNull();
+        return (data as { is_bookable: boolean; rooms_free: number | null; unavailable_reason: string | null }[])[0] as {
+            is_bookable: boolean;
+            rooms_free: number | null;
+            unavailable_reason: string | null;
+        };
+    }
+
+    it('Personal sieht im Kalender den feinen Grund und die freien Zimmer', async () => {
+        const row = await calendarNight(adminClient);
+        expect(row.is_available).toBe(false);
+        expect(row.unavailable_reason).toBe('kein_preis');
+        expect(row.rooms_free).toBe(2);
+    });
+
+    it('Personal sieht in der Suche den feinen Grund und die freien Zimmer', async () => {
+        const row = await searchResult(adminClient);
+        expect(row.is_bookable).toBe(false);
+        expect(row.unavailable_reason).toBe('kein_preis');
+        expect(row.rooms_free).toBe(2);
+    });
+
+    it('anonym und angemeldeter Gast bekommen weiterhin die maskierte Antwort', async () => {
+        for (const client of [anonClient, guestClient]) {
+            const night = await calendarNight(client);
+            const search = await searchResult(client);
+            expect(night).toMatchObject({ is_available: false, unavailable_reason: 'nicht_buchbar', rooms_free: null });
+            expect(search).toMatchObject({ is_bookable: false, unavailable_reason: 'nicht_buchbar', rooms_free: null });
+        }
     });
 });
 

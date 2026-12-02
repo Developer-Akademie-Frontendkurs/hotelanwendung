@@ -26,3 +26,22 @@ const noPersistedSession = {
 export const serviceClient: SupabaseClient = createClient(url, requireEnv('SUPABASE_SERVICE_ROLE_KEY'), noPersistedSession);
 
 export const anonClient: SupabaseClient = createClient(url, requireEnv('VITE_SUPABASE_PUBLISHABLE_KEY'), noPersistedSession);
+
+/** Seed admin from `supabase/seed.sql` (V18) — local only. */
+export const adminCredentials = {
+    email: requireEnv('LOCAL_ADMIN_EMAIL'),
+    password: requireEnv('LOCAL_ADMIN_PASSWORD'),
+} as const;
+
+/**
+ * A fresh client per account, signed in with email and password.
+ *
+ * Fresh on purpose: one client holds one session. Sign in once per role in `beforeAll`
+ * and reuse it — sign-ins are rate limited (30 per 5 minutes, `config.toml`).
+ */
+export async function signInClient(email: string, password: string): Promise<SupabaseClient> {
+    const client = createClient(url, requireEnv('VITE_SUPABASE_PUBLISHABLE_KEY'), noPersistedSession);
+    const { error } = await client.auth.signInWithPassword({ email, password });
+    if (error) throw new Error(`Anmeldung als ${email} fehlgeschlagen — ${error.message}`);
+    return client;
+}

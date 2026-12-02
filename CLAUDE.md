@@ -74,6 +74,7 @@ Weil alle Views ihr HTML als String bauen und per `innerHTML` einsetzen, ist XSS
 ### Admin-Bereich
 
 - `/admin*`-Routen nutzen `AdminLayout` statt `MainLayout`. Aktuell existiert kein Auth-Schutz für diese Routen – der Login-Link im Footer führt lediglich zu `/admin`.
+- In der Datenbank gibt es Mitarbeitende und Rollen bereits (Phase 11, E52–E54): `staff_members` + `staff_roles`, `is_staff()` (aktiv, jede Rolle), `is_admin()` und `current_staff_member_id()`. Ein Trigger verhindert, dass der letzte aktive Admin verschwindet oder ein Admin sich selbst die Rechte entzieht. Nach `pnpm db:reset` existiert ein lokaler Admin (Zugangsdaten in `README.md`/`.env.example`, **nur lokal**, nie `db push --include-seed`). Login und Routenschutz im Frontend fehlen noch. Personal wird später über eine Edge Function mit `auth.admin.*` angelegt, die vorher `is_admin()` prüft – der Service-Role-Key kommt nie ins Frontend.
 
 ## Code-Konventionen
 

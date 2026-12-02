@@ -9,6 +9,53 @@
 -- Feste UUIDs, damit ein Reset reproduzierbar ist und Links auf Kategorien nach
 -- jedem Reset weiter funktionieren.
 
+-- ---------------------------------------------------------------------------
+-- Local admin (V18, E52-E54) - LOCAL ONLY, never for cloud or production.
+-- ---------------------------------------------------------------------------
+--
+-- Known credentials are a convenience locally and an open door anywhere else
+-- (E35). seed.sql only runs on `db reset`; never `supabase db push --include-seed`.
+-- Credentials: LOCAL_ADMIN_EMAIL / LOCAL_ADMIN_PASSWORD in .env.example.
+insert into auth.users (
+    instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, recovery_token, email_change, email_change_token_new
+)
+values (
+    '00000000-0000-0000-0000-000000000000',
+    '00000000-0000-4000-8000-00000000a001',
+    'authenticated',
+    'authenticated',
+    'admin@karawanken-hof.local',
+    extensions.crypt('admin-lokal-1234', extensions.gen_salt('bf')),
+    now(),
+    '{"provider":"email","providers":["email"]}',
+    '{}',
+    now(),
+    now(),
+    -- GoTrue cannot scan NULL into these columns: login fails without ''.
+    '',
+    '',
+    '',
+    ''
+);
+
+insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
+values (
+    '00000000-0000-4000-8000-00000000a001',
+    '00000000-0000-4000-8000-00000000a001',
+    '00000000-0000-4000-8000-00000000a001',
+    'email',
+    jsonb_build_object('sub', '00000000-0000-4000-8000-00000000a001', 'email', 'admin@karawanken-hof.local', 'email_verified', true),
+    now(),
+    now(),
+    now()
+);
+
+-- email is filled from auth.users by trigger (E52).
+insert into public.staff_members (id, role, first_name, last_name, email)
+values ('00000000-0000-4000-8000-00000000a001', 'admin', 'Lokale', 'Administration', '');
+
 insert into public.hotels (id, name, address_line1, postal_code, city, country_code, email, phone, timezone, check_in_time, check_out_time, booking_horizon_days)
 values (
     '00000000-0000-4000-8000-000000000001',
