@@ -204,4 +204,4 @@ Für Lernende zeigt der Commit eine Arbeitsweise, die in Schulungsprojekten oft 
 
 ---
 
-[📓 Index](../000_index.md) · [↑ Branch-Übersicht](../015_2026-11-25_staff-roles.md)
+[📓 Index](../000_index.md) · [↑ Branch-Übersicht](../015_2026-11-25_staff-roles.md) · [Nächster Commit →](002_2026-12-02_abnahme-erwartet-drei-seed-bilder.md)

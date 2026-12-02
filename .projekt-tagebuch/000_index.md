@@ -16,13 +16,13 @@ Ziel dieses Tagebuchs ist es, für Lernende nachvollziehbar zu machen, **was** i
 
 ## Branch-Übersicht
 
-Die Branches sind chronologisch nach ihrem ersten Commit sortiert. Inhaltlich bauen sie aufeinander auf: `spa-struktur` setzt auf `project-setup` auf, `testing-spike` auf `spa-struktur`, `startseite-erstellen` auf `testing-spike`, `buchungs-seite` auf `startseite-erstellen`, `datenbank-anbindung` auf `buchungs-seite`, `buchungsseite-ui-fertigstellen` auf `datenbank-anbindung` und `verbindung-ui-zu-datenbank` auf `main`. Mit dem Merge von Pull Request #5 (2026-11-04) waren alle bis dahin begonnenen Branches in `main` aufgenommen. Danach folgen kleine, kurzlebige Branches, die jeweils direkt von `main` abzweigen und per eigenem Pull Request zurückfließen: `favicon-hinterlegen` (PR #6), `fix-inputs-on-booking-page` (PR #7), `bugfix--CSP-für-google-maps-fix` (PR #8), `feature/calendar-unavailable-days` (PR #9) und `feature/room-slider` (PR #10). `feature/staff-roles` zweigt vom Merge von PR #10 ab und ist noch offen.
+Die Branches sind chronologisch nach ihrem ersten Commit sortiert. Inhaltlich bauen sie aufeinander auf: `spa-struktur` setzt auf `project-setup` auf, `testing-spike` auf `spa-struktur`, `startseite-erstellen` auf `testing-spike`, `buchungs-seite` auf `startseite-erstellen`, `datenbank-anbindung` auf `buchungs-seite`, `buchungsseite-ui-fertigstellen` auf `datenbank-anbindung` und `verbindung-ui-zu-datenbank` auf `main`. Mit dem Merge von Pull Request #5 (2026-11-04) waren alle bis dahin begonnenen Branches in `main` aufgenommen. Danach folgen kleine, kurzlebige Branches, die jeweils direkt von `main` abzweigen und per eigenem Pull Request zurückfließen: `favicon-hinterlegen` (PR #6), `fix-inputs-on-booking-page` (PR #7), `bugfix--CSP-für-google-maps-fix` (PR #8), `feature/calendar-unavailable-days` (PR #9), `feature/room-slider` (PR #10) und `feature/staff-roles` (PR #11, zweigt vom Merge von PR #10 ab).
 
 Eine Besonderheit ab Branch 006: `buchungsseite-ui-fertigstellen` wurde **von** `datenbank-anbindung` abgezweigt, bevor dieser gemergt war. Deshalb kamen beide Branches gemeinsam über **einen** Pull Request (#4) in `main` – im `git log` von `main` stehen die Datenbank-Commits und die UI-Commits direkt hintereinander.
 
 Eine weitere Besonderheit betrifft Branch 012: `feat-ausgebuchte-tage-im-callender-anzeigen` enthält keinen eigenen Commit. Der Commit `e08e20d` entstand direkt auf `main`; der Branch wurde erst danach an dieser Stelle angelegt und ist hier dokumentiert, damit der Commit nicht fehlt. Das eigentliche Kalender-Feature steckt in Branch 013, `feature/calendar-unavailable-days`, gemergt über Pull Request #9.
 
-Ähnlich bei Branch 014: Das Update der Supabase-CLI (`81ce9db`) entstand direkt auf `main`, unmittelbar bevor `feature/room-slider` dort abgezweigt wurde. Es ist deshalb als erster Commit dieses Branches dokumentiert. Reine Tagebuch-Commits auf `main` (`8f61c6b`, `a611925`) werden nicht eigens beschrieben.
+Ähnlich bei Branch 014: Das Update der Supabase-CLI (`81ce9db`) entstand direkt auf `main`, unmittelbar bevor `feature/room-slider` dort abgezweigt wurde. Es ist deshalb als erster Commit dieses Branches dokumentiert. Reine Tagebuch-Commits auf `main` (`8f61c6b`, `a611925`, `9e5929f`) werden nicht eigens beschrieben.
 
 | Nr.                                                                  | Datum      | Branch                                      | Commits | Status                                         |
 | -------------------------------------------------------------------- | ---------- | ------------------------------------------- | ------- | ---------------------------------------------- |
@@ -40,7 +40,7 @@ Eine weitere Besonderheit betrifft Branch 012: `feat-ausgebuchte-tage-im-callend
 | [012](012_2026-11-18_feat-ausgebuchte-tage-im-callender-anzeigen.md) | 2026-11-18 | feat-ausgebuchte-tage-im-callender-anzeigen | 1       | Commit direkt auf `main`                       |
 | [013](013_2026-11-18_calendar-unavailable-days.md)                   | 2026-11-18 | feature/calendar-unavailable-days           | 1       | gemergt in `main`                              |
 | [014](014_2026-11-25_room-slider.md)                                 | 2026-11-25 | feature/room-slider                         | 3       | gemergt in `main` (1 Commit direkt auf `main`) |
-| [015](015_2026-11-25_staff-roles.md)                                 | 2026-11-25 | feature/staff-roles                         | 1       | offen                                          |
+| [015](015_2026-11-25_staff-roles.md)                                 | 2026-11-25 | feature/staff-roles                         | 12      | gemergt in `main`                              |
 
 ## Wie lese ich dieses Tagebuch?
 
