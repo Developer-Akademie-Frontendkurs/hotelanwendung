@@ -1,0 +1,150 @@
+-- staff_roles + staff_members: staff accounts and their role (E52-E54, phase 11).
+--
+-- Order matters: functions need the tables, policies need the functions.
+-- Guests stay in `customers` (E4). Both tables are independent: one auth account
+-- can be a customer, a staff member or both.
+
+-- ---------------------------------------------------------------------------
+-- staff_roles - lookup table instead of an enum (E52)
+-- ---------------------------------------------------------------------------
+--
+-- A new role is a new row, not an ALTER TYPE. Enum values are hard to remove again,
+-- and department roles (reception, housekeeping ...) are announced.
+create table public.staff_roles (
+    code text primary key,
+    label text not null check (char_length(label) > 0),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+
+create trigger staff_roles_set_updated_at before update on public.staff_roles
+for each row execute function public.set_updated_at();
+
+-- Master data every environment needs, therefore here and not in seed.sql.
+insert into public.staff_roles (code, label)
+values
+    ('admin', 'Administration'),
+    ('staff', 'Mitarbeiter:in');
+
+comment on table public.staff_roles is
+    'Roles of staff members (E52). New role = new row; split is_staff() into capability functions first (E53).';
+
+-- ---------------------------------------------------------------------------
+-- staff_members - the row IS the staff member, not a "profile" of it (E52)
+-- ---------------------------------------------------------------------------
+create table public.staff_members (
+    -- Staff never exists without an account. Deleting the account removes the staff rights.
+    id uuid primary key references auth.users (id) on delete cascade,
+    -- Restrict: a role still in use cannot disappear.
+    role text not null references public.staff_roles (code) on update cascade on delete restrict,
+    first_name text not null,
+    last_name text not null,
+    -- Display copy for the admin UI, which cannot read auth.users. Source of truth is auth.users.
+    email text not null,
+    -- Normal way to revoke access; deleting is the exception (E22).
+    is_active boolean not null default true,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+
+create trigger staff_members_set_updated_at before update on public.staff_members
+for each row execute function public.set_updated_at();
+
+comment on table public.staff_members is
+    'Staff accounts (E52). Separate from customers (E4). Delete = no staff rights anymore, the auth account stays.';
+
+-- RLS on without policies: deny by default until the policies follow (E13).
+alter table public.staff_roles enable row level security;
+alter table public.staff_members enable row level security;
+
+-- ---------------------------------------------------------------------------
+-- current_staff_member_id() - maps auth.uid() to an ACTIVE staff member (E53)
+-- ---------------------------------------------------------------------------
+--
+-- Counterpart of current_customer_id() (E13): the only place where auth.uid() becomes
+-- a staff member. Policies use this instead of auth.uid(), so rls_audit() stays clean.
+-- SECURITY DEFINER because the policies on staff_members call it and it reads
+-- staff_members - with invoker rights that is infinite policy recursion.
+create or replace function public.current_staff_member_id() returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+select s.id from public.staff_members s where s.id = auth.uid() and s.is_active;
+$$;
+
+comment on function public.current_staff_member_id() is
+    'E53: only place where auth.uid() becomes an active staff member. SECURITY DEFINER because of RLS recursion.';
+
+-- ---------------------------------------------------------------------------
+-- is_staff() - the seam from E13 now reads staff_members (E53)
+-- ---------------------------------------------------------------------------
+--
+-- Active staff member, regardless of the role. "staff" deliberately means all rights
+-- behind is_staff() for now; before a third role, split into capability functions.
+-- Now SECURITY DEFINER (was invoker): it reads staff_members, whose policies call it.
+create or replace function public.is_staff() returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+select public.current_staff_member_id() is not null;
+$$;
+
+comment on function public.is_staff() is
+    'E13/E53: true for an active staff member of any role. Only place for staff rights - change here, not in policies.';
+
+-- ---------------------------------------------------------------------------
+-- is_admin() - active staff member with role admin (E53)
+-- ---------------------------------------------------------------------------
+create or replace function public.is_admin() returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+select exists (
+    select 1 from public.staff_members s
+    where s.id = public.current_staff_member_id() and s.role = 'admin'
+);
+$$;
+
+comment on function public.is_admin() is
+    'E53: true for an active admin. For admin-only actions such as staff management.';
+
+-- Policies are evaluated with the caller's rights, so every API role needs EXECUTE.
+-- service_role is no staff member: auth.uid() is null there, both checks return false (E38).
+revoke all on function public.current_staff_member_id() from public;
+revoke all on function public.is_staff() from public;
+revoke all on function public.is_admin() from public;
+grant execute on function public.current_staff_member_id() to anon, authenticated, service_role;
+grant execute on function public.is_staff() to anon, authenticated, service_role;
+grant execute on function public.is_admin() to anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- Policies (E53). `(select ...)`: evaluated once per query instead of once per row.
+-- No auth.uid() here - identity comes from current_staff_member_id() (E13).
+-- ---------------------------------------------------------------------------
+
+-- Staff needs the role labels for display; only admins maintain roles.
+create policy staff_roles_select_staff on public.staff_roles
+for select using ((select public.is_staff()));
+
+create policy staff_roles_write_admin on public.staff_roles
+for all using ((select public.is_admin())) with check ((select public.is_admin()));
+
+-- Own row for every active staff member, all rows for admins.
+create policy staff_members_select_own_or_admin on public.staff_members
+for select using (id = (select public.current_staff_member_id()) or (select public.is_admin()));
+
+-- Writing is staff management, therefore admin only - also for the own row (no self-promotion).
+create policy staff_members_insert_admin on public.staff_members
+for insert with check ((select public.is_admin()));
+
+create policy staff_members_update_admin on public.staff_members
+for update using ((select public.is_admin())) with check ((select public.is_admin()));
+
+create policy staff_members_delete_admin on public.staff_members
+for delete using ((select public.is_admin()));
