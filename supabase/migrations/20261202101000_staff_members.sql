@@ -148,3 +148,62 @@ for update using ((select public.is_admin())) with check ((select public.is_admi
 
 create policy staff_members_delete_admin on public.staff_members
 for delete using ((select public.is_admin()));
+
+-- ---------------------------------------------------------------------------
+-- email follows auth.users (E52, item 4)
+-- ---------------------------------------------------------------------------
+--
+-- The column is only a display copy. Whatever the caller sends is overwritten, so the
+-- copy cannot drift from the source of truth. A missing user fails on the FK anyway.
+create or replace function public.staff_members_set_email() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    new.email := (select u.email from auth.users u where u.id = new.id);
+    return new;
+end;
+$$;
+
+create trigger staff_members_set_email before insert or update on public.staff_members
+for each row execute function public.staff_members_set_email();
+
+-- Changing the address in auth.users updates the copy.
+create or replace function public.sync_staff_member_email() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    update public.staff_members set email = new.email where id = new.id;
+    return null;
+end;
+$$;
+
+create trigger sync_staff_member_email after update of email on auth.users
+for each row when (old.email is distinct from new.email)
+execute function public.sync_staff_member_email();
+
+-- ---------------------------------------------------------------------------
+-- id is immutable: a staff row must not be moved to another account
+-- ---------------------------------------------------------------------------
+create or replace function public.staff_members_keep_id() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+    if new.id <> old.id then
+        raise exception 'Die id eines Personalmitglieds ist unveraenderlich' using errcode = '22023';
+    end if;
+    return new;
+end;
+$$;
+
+create trigger staff_members_keep_id before update of id on public.staff_members
+for each row execute function public.staff_members_keep_id();
+
+-- Internal trigger functions, never callable through the API.
+revoke all on function public.staff_members_set_email() from public, anon, authenticated;
+revoke all on function public.sync_staff_member_email() from public, anon, authenticated;
+revoke all on function public.staff_members_keep_id() from public, anon, authenticated;
