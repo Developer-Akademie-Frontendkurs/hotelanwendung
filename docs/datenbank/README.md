@@ -1,6 +1,6 @@
 # Datenbank-Schema Hotelanwendung — Entscheidungsprotokoll
 
-> **Status:** Entscheidungsbaum vollständig (E1–E31), am 2026-08-17 freigegeben; fortgeschrieben bis E54 (2026-11-25, Phase 11 geplant)
+> **Status:** Entscheidungsbaum vollständig (E1–E31), am 2026-08-17 freigegeben; fortgeschrieben bis E54 (2026-11-25), Phase 11 umgesetzt am 2026-12-02
 > **Stand:** 2026-11-25
 >
 > **Dokumente in diesem Ordner:**
@@ -375,7 +375,7 @@ Berechtigungen wirklich feingranular werden).
 
 > **Nachtrag 2026-11-25 (E52–E54):** Der „nahe Schritt“ ist geplant, aber als eigene Tabelle
 > `staff_members` mit Rollentabelle `staff_roles` statt als `profiles.role`. `is_staff()` liest dort,
-> `is_admin()` kommt dazu. Umsetzung in Phase 11.
+> `is_admin()` kommt dazu. Umgesetzt in Phase 11 (2026-12-02).
 
 ### E14 — `hotels`-Tabelle mit einer Zeile; `hotel_id` nur auf `room_types` und `rooms`
 
@@ -808,7 +808,7 @@ Administrative läuft über den Service-Role-Key. Der Tag, an dem jemand diesen 
 weil „der Admin-Bereich sonst nicht geht", ist der Tag, an dem RLS wertlos wird. Der Ausweg ist dann
 nicht der Key, sondern der in E13 benannte Seam: `is_staff()` an genau einer Stelle ändern.
 
-> **Nachtrag 2026-11-25 (E53, V18):** Genau dieser Ausweg ist mit Phase 11 geplant. Dazu kommt ein
+> **Nachtrag 2026-11-25 (E53, V18), umgesetzt 2026-12-02:** Genau dieser Ausweg ist Phase 11. Dazu kommt ein
 > lokaler Admin aus `supabase/seed.sql` (`admin@karawanken-hof.local`). Seine Zugangsdaten gelten
 > **nur lokal**: `seed.sql` läuft bei `db reset`, nie bei `db push`. Für die Cloud gilt deshalb:
 > **niemals** `supabase db push --include-seed`, und Admins der Cloud entstehen nur über die spätere
@@ -876,6 +876,11 @@ Service-Role-Key, und sind deshalb ungetestet. Der billigste Ausweg wäre eine Z
 > Staff-Zweig **kein toter Code mehr**: Ein angemeldeter aktiver Admin oder `staff` sieht die feinen
 > Gründe und die ungedeckten Zahlen. Getestet wird das mit dem angemeldeten Seed-Admin, nicht mit dem
 > Service-Role-Key.
+>
+> **Nachtrag 2026-12-02 (Phase 11 umgesetzt):** Der Staff-Zweig ist jetzt erreichbar und getestet:
+> `availability.spec.ts`, Block „Fall 4 aus Sicht des Personals“ — Seed-Admin sieht `kein_preis` und
+> `rooms_free`, anon und angemeldeter Gast weiterhin `nicht_buchbar` ohne Zahlen. Noch ungetestet:
+> der feine Ablehnungscode von `create_booking()`, wenn Personal bucht (bucht heute niemand).
 
 ### E39 — Der Nebenläufigkeitstest braucht **mehr als zwei** gleichzeitige Anfragen
 
@@ -1294,7 +1299,7 @@ Rollen. Bisher gab `is_staff()` hart `false` zurück, und alles Administrative l
 Service-Role-Key (E13, E35). Diese Runde legt nur die **Grundlage in der Datenbank** fest. Nicht
 dazu gehören der Admin-Login im Frontend, der Routenschutz für `/admin*`, die Oberfläche zur
 Benutzerverwaltung, die Edge Function für `auth.admin.*` und ein feingranulares RBAC.
-Umgesetzt wird das in **Phase 11** des Umsetzungsplans. Begriffe stehen im
+Umgesetzt in **Phase 11** des Umsetzungsplans (2026-12-02). Begriffe stehen im
 [`GLOSSARY.md`](../../GLOSSARY.md) im Projektwurzelverzeichnis.
 
 Grilling-Runde vom 2026-11-25 (Q1–Q12, alle Empfehlungen angenommen):
@@ -1375,6 +1380,10 @@ geändert, und jede Policy im Schema gilt sofort mit. Dass `staff` heute alles d
 Admin, für den es noch keine Oberfläche gibt. Feinere Rechte schon jetzt hieße, alle Policies
 umzuschreiben, und das sprengt den Rahmen.
 
+**Umsetzung (2026-12-02):** `is_admin()` prüft nicht `auth.uid()` direkt, sondern über
+`current_staff_member_id()`. So bleibt die Zuordnung Konto → Personal an genau einer Stelle, und
+„aktiv“ ist mitgeprüft. Folge, bewusst so: Wer deaktiviert ist, sieht auch die eigene Zeile nicht mehr.
+
 **Was sich durch die Änderung sofort ändert (bewusst geprüft):**
 
 | Stelle                                                                           | vorher                    | nachher (angemeldet als aktives Personal)       |
@@ -1431,8 +1440,7 @@ dann wäre die Regel eine Absprache, keine Regel (Leitsatz 1).
 | --- | ----- | -------- |
 
 **Die Frontier ist leer** — alle Entscheidungen des Entscheidungsbaums sind getroffen (E1–E54).
-E52–E54 (Mitarbeitende und Rollen) sind **entschieden, aber noch nicht umgesetzt** → Phase 11 im
-Umsetzungsplan.
+E52–E54 (Mitarbeitende und Rollen) sind seit 2026-12-02 **umgesetzt** (Phase 11 im Umsetzungsplan).
 
 Der zuvor offene Punkt ist erledigt: Die **Umsetzungsinterpretation in E28** (feine Sperrgründe nur
 für `is_staff()`) wurde in der Grilling-Runde vom 2026-09-02 ausdrücklich bestätigt. Ebenfalls dort
@@ -1490,3 +1498,4 @@ Für den Call als Zusammenfassung auf einer Folie:
 | 2026-09-26 | Runde 11: **E50/E51** — Sitzadresse und optionale Rechnungsadresse in `customer_addresses` (revidiert E42), Verweise an `bookings`, Unveränderlichkeit per Trigger (passt E43 an), `create_booking` mit Adressparametern, Stammdaten „neueste gewinnt“ |
 | 2026-09-16 | Runde 9: **E47** — Frühstück als eigener Posten (`services`, `booking_extras`, `bookings.extras_amount_cents`/`grand_total_cents`, `p_with_breakfast`). Zusatzleistungen damit aus dem Scope-Zaun E15 heraus; `schema.md` um beide Tabellen und die RLS-Zeilen ergänzt |
 | 2026-11-25 | Runde 12: **E52–E54** — Mitarbeitende (`staff_members`) und Rollen (`staff_roles`), `is_staff()`/`is_admin()`/`current_staff_member_id()` lesen die Tabelle, Admin-Invariante per Trigger. Nachträge in E13, E35, E38. Phase 11 und V18 im Umsetzungsplan, `GLOSSARY.md` neu, `schema.md` ergänzt. **Nur geplant, nicht umgesetzt** |
+| 2026-12-02 | **Phase 11 umgesetzt:** Migration `20261202101000_staff_members.sql`, lokaler Seed-Admin (V18), `staff-members.spec.ts` (23 Fälle) und Staff-Fälle in `availability.spec.ts`. Nachträge in E38 (Staff-Zweig getestet) und E53 (`is_admin()` über `current_staff_member_id()`). `schema.md` ohne „geplant“ |

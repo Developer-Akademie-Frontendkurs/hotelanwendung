@@ -661,10 +661,11 @@ ist am 2026-09-02 ausdrücklich freigegeben worden; die Instanz enthält ausschl
 
 ---
 
-## Phase 11 — Mitarbeitende und Rollen (E52–E54, V18) — geplant, nicht umgesetzt
+## Phase 11 — Mitarbeitende und Rollen (E52–E54, V18) — umgesetzt
 
-> **Stand 2026-11-25:** In der Grilling-Runde 12 geplant und entschieden. Umgesetzt wird in einer
-> eigenen Session. Begründungen: README E52–E54. Begriffe: [`GLOSSARY.md`](../../GLOSSARY.md).
+> **Stand 2026-12-02: umgesetzt.** Geplant in Grilling-Runde 12 (2026-11-25), umgesetzt in
+> Teilschritten (1a–1f, 2, 3a–3c, 4) mit je einem Commit. Abweichungen vom Plan stehen am Ende der Phase.
+> Ursprünglich: Begründungen: README E52–E54. Begriffe: [`GLOSSARY.md`](../../GLOSSARY.md).
 
 **Einstieg (Kopiervorlage):**
 
@@ -848,15 +849,32 @@ Schritt 3 belegen beide Seiten.
 
 **Fertig, wenn** die Akzeptanzkriterien des Tickets erfüllt sind:
 
-- [ ] `pnpm db:reset` läuft fehlerfrei, danach gibt es genau einen Admin
-- [ ] Admin-Zugangsdaten → `is_staff()` und `is_admin()` sind `true`
-- [ ] anonym und angemeldeter Nicht-Mitarbeiter → beide `false`
-- [ ] anonym: `select` auf `staff_members` liefert 0 Zeilen, `insert` wird abgelehnt
-- [ ] `staff` ohne Admin-Rolle kann Profile nicht anlegen, ändern oder löschen und keine Rolle ändern
-- [ ] der letzte aktive Admin kann nicht herabgestuft, deaktiviert oder gelöscht werden
-- [ ] `rls_audit()` liefert keine Zeilen
-- [ ] bestehende DB-Tests grün, neue Tests unter `supabase/tests`
-- [ ] `database.types.ts` neu generiert, `pnpm build` und `pnpm lint` fehlerfrei
+- [x] `pnpm db:reset` läuft fehlerfrei, danach gibt es genau einen Admin
+- [x] Admin-Zugangsdaten → `is_staff()` und `is_admin()` sind `true`
+- [x] anonym und angemeldeter Nicht-Mitarbeiter → beide `false`
+- [x] anonym: `select` auf `staff_members` liefert 0 Zeilen, `insert` wird abgelehnt
+- [x] `staff` ohne Admin-Rolle kann Profile nicht anlegen, ändern oder löschen und keine Rolle ändern
+- [x] der letzte aktive Admin kann nicht herabgestuft, deaktiviert oder gelöscht werden
+- [x] `rls_audit()` liefert keine Zeilen
+- [x] bestehende DB-Tests grün, neue Tests unter `supabase/tests`
+- [x] `database.types.ts` neu generiert, `pnpm build` und `pnpm lint` fehlerfrei
+
+**Ergebnis 2026-12-02:** `test:db` 174 Tests grün (vorher 148), `pnpm vitest run` 241, `build` und
+`lint` fehlerfrei. Die Schutzregeln sind per Mutation gegengeprüft: ohne Trigger werden die Fälle
+17–21 rot, ohne Advisory-Lock (mit vergrößertem Zeitfenster) Fall 21, mit `is_staff()` = fest
+`false`/`true` die Staff- bzw. Masken-Fälle in `availability.spec.ts`.
+
+**Abweichungen vom Plan (bewusst):**
+
+- `is_admin()` prüft über `current_staff_member_id()` statt direkt `auth.uid()` — eine Stelle für
+  Konto → Personal, „aktiv“ mitgeprüft (Nachtrag in E53).
+- Die unveränderliche `id` ist ein eigener Trigger `staff_members_keep_id()` (`before update of id`),
+  ebenfalls in Prüfung 5 von `rls_audit()`.
+- `rls_audit()` liefert für eine Tabelle mit RLS, aber ohne Policy eine Warnung. Teilschritte 1a–1c
+  wurden deshalb erst gemeinsam committet.
+- Die Tests räumen über `onTestFinished` auf statt `try/finally` (ESLint `no-unsafe-finally`: ein
+  Fehler beim Aufräumen hätte den Testfehler verdeckt). Die neuen Aufräumfunktionen werfen.
+- Nebenbei behoben: `rls-abnahme.spec.ts` erwartete seit dem Zimmerslider-Seed 2 statt 3 Bilder.
 
 ---
 
