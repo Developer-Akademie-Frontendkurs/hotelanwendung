@@ -393,6 +393,40 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"staff_members": {
+                  Row: {
+                    "created_at": string,"email": string,"first_name": string,"id": string,"is_active": boolean,"last_name": string,"role": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email": string,"first_name": string,"id": string,"is_active"?: boolean,"last_name": string,"role": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string,"first_name"?: string,"id"?: string,"is_active"?: boolean,"last_name"?: string,"role"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_members_role_fkey"
+      columns: ["role"]
+isOneToOne: false
+      referencedRelation: "staff_roles"
+      referencedColumns: ["code"]
+    }
+                  ]
+                },"staff_roles": {
+                  Row: {
+                    "code": string,"created_at": string,"label": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"created_at"?: string,"label": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "code"?: string,"created_at"?: string,"label"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
@@ -418,6 +452,9 @@ isOneToOne: false
 "current_customer_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"current_staff_member_id":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "find_rate_gaps":
 { Args: { "tage"?: number }; Returns: {
               "gap_end": string,"gap_start": string,"hotel_id": string,"nights": number,"rate_plan_code": string,"rate_plan_id": string,"room_type_id": string,"room_type_name": string
@@ -428,6 +465,9 @@ isOneToOne: false
                            },
 "group_capacity":
 { Args: { "p_occupancy": (number)[],"p_room_limit": number,"p_rooms": (number)[] }; Returns: number
+                           },
+"is_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "is_blocking_status":
 { Args: { "status": string }; Returns: boolean
