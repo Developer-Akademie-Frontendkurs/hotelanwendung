@@ -207,3 +207,52 @@ for each row execute function public.staff_members_keep_id();
 revoke all on function public.staff_members_set_email() from public, anon, authenticated;
 revoke all on function public.sync_staff_member_email() from public, anon, authenticated;
 revoke all on function public.staff_members_keep_id() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- guard_staff_member_admins() - there is always an active admin (E54)
+-- ---------------------------------------------------------------------------
+--
+-- Two rules, checked when a row stops being an active admin (delete, other role,
+-- deactivated):
+-- 1. Self-protection: a signed-in admin cannot remove their own admin rights.
+--    Without a user (seed, service_role, cascade from auth.users) only rule 2 applies.
+-- 2. Invariant: afterwards at least one other active admin must exist. Also applies
+--    to the cascade from auth.users, so the last admin account cannot be deleted.
+-- SECURITY DEFINER so the count sees all rows regardless of the caller's RLS.
+create or replace function public.guard_staff_member_admins() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if not (old.role = 'admin' and old.is_active) then
+        return coalesce(new, old);
+    end if;
+
+    if tg_op = 'UPDATE' and new.role = 'admin' and new.is_active then
+        return new;
+    end if;
+
+    if old.id = auth.uid() then
+        raise exception 'eigene_admin_rechte' using errcode = 'P0001';
+    end if;
+
+    -- Serializes all admin removals. Without it, two admins demoting each other at
+    -- the same time would both see the other one and both pass the count.
+    perform pg_advisory_xact_lock(hashtext('staff_members:admins'));
+
+    if not exists (
+        select 1 from public.staff_members s
+        where s.role = 'admin' and s.is_active and s.id <> old.id
+    ) then
+        raise exception 'letzter_admin' using errcode = 'P0001';
+    end if;
+
+    return coalesce(new, old);
+end;
+$$;
+
+create trigger staff_members_guard_admins before update or delete on public.staff_members
+for each row execute function public.guard_staff_member_admins();
+
+revoke all on function public.guard_staff_member_admins() from public, anon, authenticated;
