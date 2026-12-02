@@ -155,3 +155,52 @@ export async function createFixture(options: { roomCount?: number; maxOccupancy?
     if (residenceAddressId !== undefined) fixture.residenceAddressId = residenceAddressId;
     return fixture;
 }
+
+export type AuthUser = {
+    id: string;
+    email: string;
+    password: string;
+    cleanup: () => Promise<void>;
+};
+
+/** Auth account without a staff row — a signed-in guest from the database's point of view. */
+export async function createAuthUser(): Promise<AuthUser> {
+    const email = `user-${uniqueSuffix()}@test.karawanken-hof.local`;
+    const password = `test-${crypto.randomUUID()}`;
+    // admin.createUser does not count towards the sign-in rate limit.
+    const { data, error } = await serviceClient.auth.admin.createUser({ email, password, email_confirm: true });
+    if (error) throw new Error(`Fixture: auth.users — ${error.message}`);
+    const id = data.user.id;
+
+    // Throws instead of failing silently: a leftover test admin breaks "exactly one admin".
+    const cleanup = async (): Promise<void> => {
+        const { error: deleteError } = await serviceClient.auth.admin.deleteUser(id);
+        if (deleteError) throw new Error(`Aufräumen: auth.users ${email} — ${deleteError.message}`);
+    };
+    return { id, email, password, cleanup };
+}
+
+export type StaffRoleCode = 'admin' | 'staff';
+
+export type StaffMember = AuthUser & { role: StaffRoleCode };
+
+/** Auth account plus a row in staff_members, created via serviceClient. */
+export async function createStaffMember(role: StaffRoleCode, options: { isActive?: boolean } = {}): Promise<StaffMember> {
+    const user = await createAuthUser();
+    const { error } = await serviceClient
+        .from('staff_members')
+        .insert({ id: user.id, role, first_name: 'Test', last_name: `Personal ${role}`, email: '', is_active: options.isActive ?? true });
+    if (error) {
+        await user.cleanup();
+        throw new Error(`Fixture: staff_members — ${error.message}`);
+    }
+
+    // Demote first: deleting an active admin is refused if it is the last one (E54).
+    // The cascade from auth.users then removes the staff row.
+    const cleanup = async (): Promise<void> => {
+        const { error: demoteError } = await serviceClient.from('staff_members').update({ role: 'staff' }).eq('id', user.id);
+        if (demoteError) throw new Error(`Aufräumen: staff_members ${user.email} — ${demoteError.message}`);
+        await user.cleanup();
+    };
+    return { ...user, role, cleanup };
+}
