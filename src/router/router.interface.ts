@@ -14,12 +14,14 @@ export type ViewInstance = {
  * - `title` is shown in the admin header.
  * - `layout: 'blank'` renders the view without header/navigation (e.g. the login page).
  * - `requiresStaff` redirects to `/admin/login` unless a staff member is signed in.
+ * - `requiresAdmin` additionally redirects non-admins to the dashboard.
  */
 type RouteOptions = {
     header?: HeaderConfig;
     title?: string;
     layout?: 'blank';
     requiresStaff?: boolean;
+    requiresAdmin?: boolean;
 };
 
 export type StaticRoute = RouteOptions & {

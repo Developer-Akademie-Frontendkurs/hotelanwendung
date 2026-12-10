@@ -10,7 +10,7 @@ import iconLogout from '../../assets/img/admin/icon-logout.svg';
 import avatarCircle from '../../assets/img/admin/avatar-circle.svg';
 import { escapeHtml } from '../../shared/ui/html';
 import { getInitials } from '../../shared/ui/initials';
-import { signOut } from '../../shared/services/auth.service';
+import { isAdminSignedIn, signOut } from '../../shared/services/auth.service';
 import { fetchCurrentStaffMember, type StaffMemberProfile } from '../../shared/services/staff.service';
 import { navigate } from '../../router/navigation';
 
@@ -20,11 +20,12 @@ type NavigationItem = {
     icon: string;
     iconWidth: number;
     iconHeight: number;
+    adminOnly: boolean;
 };
 
 const NAVIGATION_ITEMS: readonly NavigationItem[] = [
-    { path: '/admin/dashboard', label: 'Dashboard', icon: iconDashboard, iconWidth: 14, iconHeight: 15 },
-    { path: '/admin/mitarbeitende', label: 'Mitarbeiterverwaltung', icon: iconStaff, iconWidth: 20, iconHeight: 16 },
+    { path: '/admin/dashboard', label: 'Dashboard', icon: iconDashboard, iconWidth: 14, iconHeight: 15, adminOnly: false },
+    { path: '/admin/mitarbeitende', label: 'Mitarbeiterverwaltung', icon: iconStaff, iconWidth: 20, iconHeight: 16, adminOnly: true },
 ];
 
 export class AdminLayout extends AbstractView {
@@ -59,6 +60,7 @@ export class AdminLayout extends AbstractView {
             void this.handleLogout();
         });
         void this.renderStaffMember();
+        void this.revealAdminItems();
     }
 
     destroy(): void {
@@ -107,7 +109,7 @@ export class AdminLayout extends AbstractView {
         const activeClasses: string = isActive ? 'bg-admin-border' : 'hover:bg-admin-border/50';
 
         return /*html*/ `
-            <li>
+            <li${item.adminOnly ? ' data-admin-only hidden' : ''}>
                 <a href="${item.path}" data-link class="flex items-center gap-3 p-2 rounded-[6px] font-semibold text-20 leading-[1.04] ${activeClasses}"${isActive ? ' aria-current="page"' : ''}>
                     <span class="w-5 shrink-0 flex justify-center">
                         <img src="${item.icon}" alt="" width="${String(item.iconWidth)}" height="${String(item.iconHeight)}">
@@ -154,6 +156,22 @@ export class AdminLayout extends AbstractView {
         this.setText('admin-user-initials', getInitials(staffMember.first_name, staffMember.last_name));
         this.setText('admin-user-name', `${staffMember.first_name} ${staffMember.last_name}`);
         this.setText('admin-user-email', staffMember.email);
+    }
+
+    /** Admin-only items start hidden; the router guards the routes themselves. */
+    private async revealAdminItems(): Promise<void> {
+        let isAdmin: boolean;
+        try {
+            isAdmin = await isAdminSignedIn();
+        } catch (error: unknown) {
+            console.error(error);
+            return;
+        }
+        if (!isAdmin || this.isDestroyed) return;
+
+        document.querySelectorAll<HTMLElement>('[data-admin-only]').forEach((element: HTMLElement): void => {
+            element.hidden = false;
+        });
     }
 
     private setText(id: string, text: string): void {

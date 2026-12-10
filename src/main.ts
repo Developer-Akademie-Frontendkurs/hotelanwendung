@@ -52,7 +52,7 @@ const routes: Route[] = [
         path: '/admin/mitarbeitende',
         kind: 'static',
         title: 'Mitarbeiterverwaltung',
-        requiresStaff: true,
+        requiresAdmin: true,
         view: AdminStaffView,
     },
 ];
