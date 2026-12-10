@@ -826,6 +826,9 @@ Kursprojekt, in dem die Hälfte der Routen bricht, ist als Lehrmaterial wertlos.
 gekennzeichnete Migration bleibt sichtbar, dass sie nicht zur Domäne gehört, und ihr Entfernen ist
 später ein `git rm` plus eine Drop-Migration.
 
+**Stand 2026-12-10:** Entfernt. Views, Route `/admin/posts` und `posts.service.ts` sind gelöscht,
+die Tabelle fällt mit `…_drop_posts_spike.sql`, die Seed-Zeilen sind raus.
+
 ---
 
 ## 4g. Entschieden (Runde 7) — bei der Umsetzung

@@ -10,21 +10,40 @@ export type ViewInstance = {
     destroy: () => void;
 };
 
-export type StaticRoute = {
+/**
+ * - `title` is shown in the admin header.
+ * - `layout: 'blank'` renders the view without header/navigation (e.g. the login page).
+ * - `requiresStaff` redirects to `/admin/login` unless a staff member is signed in.
+ */
+type RouteOptions = {
+    header?: HeaderConfig;
+    title?: string;
+    layout?: 'blank';
+    requiresStaff?: boolean;
+};
+
+export type StaticRoute = RouteOptions & {
     path: string;
     kind: 'static';
-    header?: HeaderConfig;
     view: new () => ViewInstance;
 };
 
-export type DynamicRoute = {
+export type DynamicRoute = RouteOptions & {
     path: string;
     kind: 'dynamic';
-    header?: HeaderConfig;
     view: new (params: Params) => ViewInstance;
 };
 
-export type Route = StaticRoute | DynamicRoute;
+/** Forwards to `to` without adding a history entry. */
+export type RedirectRoute = {
+    path: string;
+    kind: 'redirect';
+    to: string;
+};
+
+export type ViewRoute = StaticRoute | DynamicRoute;
+
+export type Route = ViewRoute | RedirectRoute;
 
 export interface Match {
     route: Route;

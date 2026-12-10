@@ -11,6 +11,10 @@
     --color-surface: #fbfbfb;
     --color-surface-muted: #f6f2f2;
     --color-muted: #74687e;
+    --color-admin-ink: #2e2b5e;
+    --color-admin-surface: #eeedfe;
+    --color-admin-border: #c6c4e5;
+    --color-admin-background: #fefdff;
 
     --breakpoint-456: 28.5rem;
     --breakpoint-576: 36rem;

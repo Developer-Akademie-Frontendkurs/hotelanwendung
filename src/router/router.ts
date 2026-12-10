@@ -1,12 +1,16 @@
-import { Match, Params, Route, ViewInstance } from './router.interface';
+import { Match, Params, Route, ViewInstance, ViewRoute } from './router.interface';
 import { AdminLayout } from '../views/LayoutViews/AdminLayout';
 import { MainLayout } from '../views/LayoutViews/MainLayout';
 import { homeHeader, MainHeader } from '../views/LayoutViews/MainHeader';
+import { isStaffSignedIn } from '../shared/services/auth.service';
+import { NAVIGATE_EVENT } from './navigation';
+
+const LOGIN_PATH = '/admin/login';
 
 export class Router {
     private readonly routes: Route[];
     private readonly layoutWrapper: HTMLElement | null;
-    private currentHeader: MainHeader | null = null;
+    private currentLayout: ViewInstance | null = null;
     private currentView: ViewInstance | null = null;
 
     constructor(routes: Route[], layoutWrapper: HTMLElement | null) {
@@ -20,6 +24,11 @@ export class Router {
         });
         document.addEventListener('click', (event: MouseEvent): void => {
             void this.handleLinkClick(event);
+        });
+        window.addEventListener(NAVIGATE_EVENT, (event: Event): void => {
+            if (event instanceof CustomEvent && typeof event.detail === 'string') {
+                void this.navigateTo(event.detail);
+            }
         });
 
         await this.render();
@@ -78,15 +87,26 @@ export class Router {
             };
         }
 
+        const route: Route = match.route;
+        if (route.kind === 'redirect') {
+            await this.redirectTo(route.to);
+            return;
+        }
+
+        if (route.requiresStaff && !(await this.hasStaffAccess())) {
+            await this.redirectTo(LOGIN_PATH);
+            return;
+        }
+
         this.teardown();
-        await this.getBaseLayout(locationPath, match.route);
+        await this.getBaseLayout(locationPath, route);
 
         const contentContainer: HTMLElement | null = document.getElementById('content');
         if (!contentContainer) {
             throw new Error('Fehler beim Laden der Seite');
         }
 
-        const view: ViewInstance = match.route.kind === 'dynamic' ? new match.route.view(this.getParams(match)) : new match.route.view();
+        const view: ViewInstance = route.kind === 'dynamic' ? new route.view(this.getParams(match)) : new route.view();
         // Schon vor `onInit` merken: Navigiert der Gast weiter, während die View noch lädt,
         // muss auch sie abgeräumt werden.
         this.currentView = view;
@@ -95,31 +115,51 @@ export class Router {
         await view.afterRender();
     }
 
-    private async getBaseLayout(locationPath: string, route: Route): Promise<void> {
+    private async getBaseLayout(locationPath: string, route: ViewRoute): Promise<void> {
         if (!this.layoutWrapper) {
             throw new Error('Fehler beim Laden der Seite');
         }
 
-        if (locationPath.startsWith('/admin')) {
-            this.layoutWrapper.innerHTML = await new AdminLayout().getHtml();
+        if (route.layout === 'blank') {
+            this.layoutWrapper.innerHTML = /*html*/ `<div id="content"></div>`;
+        } else if (locationPath.startsWith('/admin')) {
+            const layout: AdminLayout = new AdminLayout(locationPath, route.title ?? '');
+            this.layoutWrapper.innerHTML = await layout.getHtml();
+            this.currentLayout = layout;
+            await layout.afterRender();
         } else {
             const header: MainHeader = new MainHeader(route.header ?? homeHeader);
             const headerHtml: string = await header.getHtml();
             this.layoutWrapper.innerHTML = await new MainLayout(headerHtml).getHtml();
-            this.currentHeader = header;
+            this.currentLayout = header;
             await header.afterRender();
         }
     }
 
+    /** Replaces the current history entry, so "back" doesn't lead into the redirect again. */
+    private async redirectTo(path: string): Promise<void> {
+        history.replaceState(null, '', path);
+        await this.render();
+    }
+
+    private async hasStaffAccess(): Promise<boolean> {
+        try {
+            return await isStaffSignedIn();
+        } catch (error: unknown) {
+            console.error(error);
+            return false;
+        }
+    }
+
     /**
-     * Räumt Header und View der bisherigen Seite ab, bevor die neue entsteht.
+     * Räumt Header/Layout und View der bisherigen Seite ab, bevor die neue entsteht.
      *
      * Erst der Header, dann die View: Setzt die View dabei Zustand zurück (BookingView),
      * erreicht die Benachrichtigung so keinen Header mehr, der gleich ersetzt wird.
      */
     private teardown(): void {
-        this.currentHeader?.destroy();
-        this.currentHeader = null;
+        this.currentLayout?.destroy();
+        this.currentLayout = null;
         this.currentView?.destroy();
         this.currentView = null;
     }
