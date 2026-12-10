@@ -207,20 +207,6 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"posts": {
-                  Row: {
-                    "created_at": string,"description": string,"id": string,"title": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "created_at"?: string,"description": string,"id"?: string,"title": string
-                  }
-                  Update: {
-                    "created_at"?: string,"description"?: string,"id"?: string,"title"?: string
-                  }
-                  Relationships: [
-                    
-                  ]
                 },"rate_plans": {
                   Row: {
                     "archived_at": string | null,"code": string,"created_at": string,"description": string | null,"hotel_id": string,"id": string,"is_default": boolean,"name": string,"updated_at": string

@@ -1,0 +1,13 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="49" height="26" viewBox="0 0 49 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="switch">
+<rect id="Rectangle 116" width="49" height="25.9999" rx="13" fill="#2E2B5E"/>
+<g id="Ellipse 58">
+<ellipse cx="34.5" cy="13" rx="12.5" ry="12" fill="white"/>
+<mask id="stroke0_0_8" maskUnits="userSpaceOnUse" x="21" y="4.31836e-05" width="27" height="26" fill="black">
+<rect fill="white" x="21" y="4.31836e-05" width="27" height="26"/>
+<path d="M47 13C47 19.6275 41.4036 25 34.5 25C27.5964 25 22 19.6275 22 13C22 6.37263 27.5964 1.00004 34.5 1.00004C41.4036 1.00004 47 6.37263 47 13Z"/>
+</mask>
+<ellipse cx="34.5" cy="13" rx="12.5" ry="12" stroke="white" mask="url(#stroke0_0_8)"/>
+</g>
+</g>
+</svg>

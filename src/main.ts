@@ -4,7 +4,8 @@ import { homeHeader, aboutHeader, bookingHeader } from './views/LayoutViews/Main
 import { AboutView } from './views/AboutView/About';
 import { BookingView } from './views/BookingView/Booking';
 import { AdminDashboardView } from './views/admin/AdminDashboardView/AdminDashboard';
-import { AdminPostsView } from './views/admin/AdminPostsView/AdminPosts';
+import { AdminStaffView } from './views/admin/AdminStaffView/AdminStaff';
+import { AdminLoginView } from './views/admin/AdminLoginView/AdminLogin';
 import { Route } from './router/router.interface';
 import { Router } from './router/router';
 
@@ -30,14 +31,29 @@ const routes: Route[] = [
         view: BookingView,
     },
     {
-        path: '/admin',
+        path: '/admin/login',
         kind: 'static',
+        layout: 'blank',
+        view: AdminLoginView,
+    },
+    {
+        path: '/admin',
+        kind: 'redirect',
+        to: '/admin/dashboard',
+    },
+    {
+        path: '/admin/dashboard',
+        kind: 'static',
+        title: 'Dashboard',
+        requiresStaff: true,
         view: AdminDashboardView,
     },
     {
-        path: '/admin/posts',
+        path: '/admin/mitarbeitende',
         kind: 'static',
-        view: AdminPostsView,
+        title: 'Mitarbeiterverwaltung',
+        requiresStaff: true,
+        view: AdminStaffView,
     },
 ];
 

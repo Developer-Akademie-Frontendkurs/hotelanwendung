@@ -63,15 +63,6 @@ export const aboutHeader: HeaderConfig = {
     fullHeight: true,
 };
 
-export const postsHeader: HeaderConfig = {
-    variant: 'page',
-    title: 'Blog',
-    subtitle: 'Neuigkeiten aus dem Karawanken Hof',
-    backgroundImage: mainHeaderBg,
-    withStars: false,
-    fullHeight: true,
-};
-
 export const bookingHeader: HeaderConfig = {
     variant: 'booking',
 };
