@@ -2,10 +2,11 @@ import { Match, Params, Route, ViewInstance, ViewRoute } from './router.interfac
 import { AdminLayout } from '../views/LayoutViews/AdminLayout';
 import { MainLayout } from '../views/LayoutViews/MainLayout';
 import { homeHeader, MainHeader } from '../views/LayoutViews/MainHeader';
-import { isStaffSignedIn } from '../shared/services/auth.service';
+import { isAdminSignedIn, isStaffSignedIn } from '../shared/services/auth.service';
 import { NAVIGATE_EVENT } from './navigation';
 
 const LOGIN_PATH = '/admin/login';
+const DASHBOARD_PATH = '/admin/dashboard';
 
 export class Router {
     private readonly routes: Route[];
@@ -93,8 +94,13 @@ export class Router {
             return;
         }
 
-        if (route.requiresStaff && !(await this.hasStaffAccess())) {
+        if ((route.requiresStaff || route.requiresAdmin) && !(await this.checkAccess(isStaffSignedIn))) {
             await this.redirectTo(LOGIN_PATH);
+            return;
+        }
+
+        if (route.requiresAdmin && !(await this.checkAccess(isAdminSignedIn))) {
+            await this.redirectTo(DASHBOARD_PATH);
             return;
         }
 
@@ -142,9 +148,9 @@ export class Router {
         await this.render();
     }
 
-    private async hasStaffAccess(): Promise<boolean> {
+    private async checkAccess(check: () => Promise<boolean>): Promise<boolean> {
         try {
-            return await isStaffSignedIn();
+            return await check();
         } catch (error: unknown) {
             console.error(error);
             return false;
