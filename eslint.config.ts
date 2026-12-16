@@ -30,12 +30,17 @@ export default defineConfig([
         },
     },
     {
-        // Datenbanktests und Konfigurationsdateien liegen ausserhalb von `src` und damit
+        // Datenbanktests, Edge Functions und Konfigurationsdateien liegen ausserhalb von `src` und damit
         // ausserhalb der `include`-Liste in tsconfig.json. Sie werden deshalb ohne
         // Typinformation gelintet — geparst werden muessen sie trotzdem als TypeScript,
         // sonst scheitert ESLint schon an `import type`.
-        files: ['supabase/tests/**/*.{ts,mts,cts}', '*.config.{ts,mts,cts}'],
+        files: ['supabase/tests/**/*.{ts,mts,cts}', 'supabase/functions/**/*.{ts,mts,cts}', '*.config.{ts,mts,cts}'],
         extends: tseslint.configs.recommended,
+    },
+    {
+        // Edge Functions run on Deno.
+        files: ['supabase/functions/**/*.{ts,mts,cts}'],
+        languageOptions: { globals: { Deno: 'readonly' } },
     },
     {
         files: ['**/*.json'],
