@@ -78,6 +78,16 @@ Weil alle Views ihr HTML als String bauen und per `innerHTML` einsetzen, ist XSS
 - Code, den Edge Function und Frontend teilen (Eingaberegeln, Antwortvertrag), liegt in `supabase/functions/_shared/` – reines TypeScript **ohne eigene Imports**, weil Deno Importe mit `.ts`-Endung verlangt und Vite/tsc sie ohne. Das Frontend importiert es direkt (`staff.service.ts` → `createStaffMember()`, Texte in `AdminStaffView/messages.ts`); Unit-Tests daneben laufen mit `pnpm test`. Edge Functions laufen unter Deno: `npm:`-Importe, Global `Deno`; ESLint prüft sie ohne Typinformation, `pnpm build` gar nicht.
 - Die Mitarbeiterverwaltung (`AdminStaffView`) legt Personal über einen Dialog an: Markup in `staffForm.template.ts`, Logik in `createStaffMemberDialog.ts`. Admin-Dialoge nutzen `openModal()` mit `className` (Admin-Stil statt Gästeseite); den zurückgegebenen `close()` ruft die View in `destroy()` auf, weil der Dialog in `<body>` liegt und sonst den Seitenwechsel überlebt.
 
+## Vorgehen bei neuen Features
+
+Gilt für jedes neue Feature, ohne dass es jedes Mal neu gesagt werden muss:
+
+1. **Branch:** neuen Branch von aktuellem `main` anlegen (`feature/<kurzer-englischer-name>`), außer der User nennt einen anderen Ausgangspunkt.
+2. **Planen:** mit dem Skill `mattpocock-skills:grilling` – offene Entscheidungen klären und das Ergebnis direkt als nummerierte, einzeln committbare Schritte festhalten.
+3. **Umsetzen:** genau einen logischen Schritt umsetzen, dann **anhalten**: kurz zusammenfassen, welche Dateien sich geändert haben, und auf das Review des Users warten. Erst nach Freigabe committen (Conventional Commits wie in der Historie) und pushen, dann den nächsten Schritt beginnen.
+4. **Keine Commits/Pushes ohne ausdrückliche Freigabe** – auch nicht für Kleinigkeiten oder Doku.
+5. **Abschluss:** Ist das Feature fertig und alles freigegeben, einen PR gegen `main` erstellen (`gh pr create`).
+
 ## Code-Konventionen
 
 - TypeScript ist strikt konfiguriert (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noUnusedLocals/Parameters`, u. a. – siehe `tsconfig.json`). ESLint erzwingt zusätzlich `strictTypeChecked` von typescript-eslint sowie explizite Rückgabetypen für Funktionen (`@typescript-eslint/explicit-function-return-type`).
