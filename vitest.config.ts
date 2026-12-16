@@ -9,6 +9,7 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
     test: {
-        include: ['src/**/*.spec.ts'],
+        // `_shared` holds pure code of the Edge Functions that the frontend imports as well.
+        include: ['src/**/*.spec.ts', 'supabase/functions/_shared/**/*.spec.ts'],
     },
 });
