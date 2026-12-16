@@ -40,6 +40,17 @@ export async function isStaffSignedIn(): Promise<boolean> {
     return checkIsStaff();
 }
 
+/** `true` if a session exists and its user is an active admin. */
+export async function isAdminSignedIn(): Promise<boolean> {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw new Error(`Sitzung konnte nicht gelesen werden: ${error.message}`);
+    if (!data.session) return false;
+
+    const { data: isAdmin, error: rpcError } = await supabase.rpc('is_admin');
+    if (rpcError) throw new Error(`is_admin konnte nicht geprüft werden: ${rpcError.message}`);
+    return isAdmin;
+}
+
 async function checkIsStaff(): Promise<boolean> {
     const { data, error } = await supabase.rpc('is_staff');
     if (error) throw new Error(`is_staff konnte nicht geprüft werden: ${error.message}`);
