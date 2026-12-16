@@ -43,7 +43,7 @@ export class AdminLayout extends AbstractView {
     async getHtml(): Promise<string> {
         return /*html*/ `
             <div class="min-h-screen bg-admin-background font-lato text-admin-ink">
-                <div class="max-w-480 min-h-screen mx-auto flex">
+                <div class="max-w-480 min-h-screen flex">
                     ${this.getSidebarHtml()}
                     <div class="flex-1 min-w-0 flex flex-col">
                         ${this.getHeaderHtml()}
