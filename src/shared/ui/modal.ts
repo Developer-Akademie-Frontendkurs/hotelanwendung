@@ -13,12 +13,23 @@ export type ModalOptions = {
     /** Beschriftet den Dialog für Screenreader – die `id` einer Überschrift im Inhalt. */
     labelledBy: string;
     onClose: () => void;
+    /** Classes of the `<dialog>` – replace the guest-site look (e.g. for the admin area). */
+    className?: string;
 };
 
-export function openModal(options: ModalOptions): HTMLDialogElement {
+export type ModalHandle = {
+    dialog: HTMLDialogElement;
+    /** Same exit as Escape or `data-modal-close` – also calls `onClose`. */
+    close: () => void;
+};
+
+const DEFAULT_DIALOG_CLASSES =
+    'm-auto w-[calc(100%-2rem)] max-w-[35rem] rounded-[0.8125rem] border-[0.5px] border-purple-haze bg-eggshell p-0 shadow-pic backdrop:bg-purple-haze-dark/60';
+
+export function openModal(options: ModalOptions): ModalHandle {
     const dialog = document.createElement('dialog');
     dialog.setAttribute('aria-labelledby', options.labelledBy);
-    dialog.className = 'm-auto w-[calc(100%-2rem)] max-w-[35rem] rounded-[0.8125rem] border-[0.5px] border-purple-haze bg-eggshell p-0 shadow-pic backdrop:bg-purple-haze-dark/60';
+    dialog.className = options.className ?? DEFAULT_DIALOG_CLASSES;
     // Der Innenabstand sitzt am Wrapper, nicht am Dialog: sonst träfe ein Klick in den
     // Rand ebenfalls den Dialog selbst und zählte als Klick auf den Hintergrund.
     dialog.innerHTML = /*html*/ `<div class="p-6 768:p-10">${options.html}</div>`;
@@ -47,5 +58,5 @@ export function openModal(options: ModalOptions): HTMLDialogElement {
 
     document.body.append(dialog);
     dialog.showModal();
-    return dialog;
+    return { dialog, close };
 }

@@ -384,6 +384,11 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# The function checks session and is_admin() itself: the gateway's JWT check does not understand
+# the new `sb_…` API keys.
+[functions.create-staff-member]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

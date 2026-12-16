@@ -3,7 +3,7 @@
 > **Zweck:** Diese Datei ist so geschrieben, dass die Umsetzung in einer **späteren Session**
 > aufgesetzt werden kann, ohne die Grilling-Unterhaltung wiederholen zu müssen.
 >
-> **Vorher lesen:** [README.md](./README.md) (Entscheidungen E1–E54 mit Begründung) und
+> **Vorher lesen:** [README.md](./README.md) (Entscheidungen E1–E55 mit Begründung) und
 > [schema.md](./schema.md) (normatives Schema).
 >
 > **Regel für die Umsetzung:** `schema.md` ist die Quelle der Wahrheit. Weicht der Plan davon ab,
@@ -17,7 +17,7 @@ Kopiervorlage für den ersten Prompt:
 
 > Lies `docs/datenbank/README.md`, `docs/datenbank/schema.md` und
 > `docs/datenbank/umsetzungsplan.md`. Wir setzen Phase **N** um. Halte dich an die Entscheidungen
-> E1–E54 und die Vorgehensentscheidungen V1–V18; wenn dir etwas widersprüchlich vorkommt, frag
+> E1–E55 und die Vorgehensentscheidungen V1–V18; wenn dir etwas widersprüchlich vorkommt, frag
 > nach, statt zu raten.
 
 **Branch- und Commit-Schnitt (V6):** Phasen 1–7 laufen auf **einem** Themenbranch
@@ -657,7 +657,10 @@ ist am 2026-09-02 ausdrücklich freigegeben worden; die Instanz enthält ausschl
 3. `posts` kommt per E36 als eigene, letzte Migration mit — nichts weiter zu entscheiden
 4. `.env` für die Cloud **nicht** committen (E35); nur `.env.example` ist im Repo
 5. **Niemals** `supabase db push --include-seed` (V18): `seed.sql` enthält den lokalen Admin mit
-   bekanntem Passwort. Admins der Cloud entstehen nur über die spätere Edge Function (E52–E54)
+   bekanntem Passwort. Den ersten Admin der Cloud einmalig über das Supabase-Dashboard anlegen, alle
+   weiteren Mitarbeitenden über die Edge Function `create-staff-member` (E55)
+6. Edge Functions einzeln übertragen: `pnpm supabase functions deploy create-staff-member` (übernimmt
+   `verify_jwt = false` aus `config.toml`). `db push` überträgt sie **nicht**
 
 ---
 
@@ -878,6 +881,62 @@ Schritt 3 belegen beide Seiten.
 
 ---
 
+## Phase 12 — Mitarbeitende anlegen (E55) — umgesetzt
+
+> **Stand 2026-12-16: umgesetzt** auf Branch `feature/staff-create`, geplant in Grilling-Runde 13
+> (Q1–Q15 in README, Abschnitt 4m). Login, Routenschutz und die Liste der Mitarbeitenden kamen vorher
+> (PR #12, #13).
+
+**Ziel:** Ein Admin legt in der Mitarbeiterverwaltung neue Mitarbeitende an – Benutzerkonto mit
+Startpasswort plus Zeile in `staff_members` –, ohne dass der Service-Role-Key ins Frontend gelangt.
+
+### Schritte und Commits
+
+| #   | Commit                                                             | Inhalt                                                                                                                                                                        |
+| --- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `feat(admin): add create-staff-member edge function`               | Function, `_shared/` (Eingaberegeln, Antwortvertrag), `verify_jwt = false`, ESLint für `supabase/functions`, `create-staff-member.spec.ts`, README-Abschnitt „Edge Functions“ |
+| –   | `test(db): make concurrent admin demotion test timing-independent` | Fall 21 aus Phase 11 prüft das Ergebnis statt des zeitlichen Ablaufs (siehe unten)                                                                                            |
+| 2   | `feat(admin): add staff creation service and messages`             | `createStaffMember()`, `fetchStaffRoles()` in `staff.service.ts`, Texte in `AdminStaffView/messages.ts`, Unit-Tests                                                           |
+| 3   | `feat(admin): add dialog to create staff members`                  | Button, Dialog (`staffForm.template.ts`, `createStaffMemberDialog.ts`), Erfolgshinweis; `openModal()` mit `className` und `close()`                                           |
+| 4   | `docs: document staff creation`                                    | E55, diese Phase, GLOSSARY, CLAUDE.md, README                                                                                                                                 |
+
+### Tests
+
+`supabase/tests/create-staff-member.spec.ts` ruft die Function per `fetch` auf und prüft vorab, ob
+sie erreichbar ist (sonst eine Meldung statt 503 in jedem Fall):
+
+| Fall                                                                            | erwartet                                                                                                                            |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| ohne `Authorization`, nur mit dem Publishable Key                               | 401 `nicht_angemeldet`                                                                                                              |
+| als `staff`, als angemeldeter Gast                                              | 403 `keine_berechtigung`, nichts angelegt                                                                                           |
+| kein JSON, leerer Body, kaputte E-Mail + kurzes Passwort, Namen aus Leerzeichen | 400 `ungueltige_eingabe` mit genau diesen Feldern                                                                                   |
+| E-Mail eines bestehenden Kontos                                                 | 409 `email_vergeben`, keine `staff_members`-Zeile                                                                                   |
+| unbekannte Rolle                                                                | 400 `role`, das schon angelegte Konto ist wieder gelöscht (Rollback)                                                                |
+| gültig                                                                          | 201; Namen getrimmt, E-Mail klein, aktiv, Rolle `staff`; Anmeldung mit dem Startpasswort klappt, `is_staff()` ja, `is_admin()` nein |
+
+Unit-Tests: `staffMemberInput.spec.ts` (Regeln, Grenzwerte, 72 Byte bei Umlauten) und
+`staff.service.spec.ts` (Auswertung der Antworten, was geworfen wird). Die Oberfläche wurde im
+Browser durchgespielt (Fehler an Feldern, `email_vergeben`, Erfolg, Escape, Seitenwechsel bei offenem
+Dialog).
+
+**Ergebnis 2026-12-16:** `test:db` 187 Tests grün, `pnpm test` 272, `build` und `lint` fehlerfrei.
+
+**Abweichungen und Funde:**
+
+- `verify_jwt = false` war im Grilling nicht geplant – erst bei der Umsetzung fiel auf, dass das
+  Gateway die neuen `sb_…`-Keys nicht versteht (E55, Punkt 2).
+- Fall 21 aus Phase 11 war zeitabhängig: Kommt die zweite Herabstufung erst, nachdem die erste
+  committet ist, ist ihr Absender kein Admin mehr, RLS blendet die Zeile aus, und das Update trifft
+  0 Zeilen **ohne** Fehler. Die Regel hielt, nur der Test erwartete den Trigger-Fehler. Jetzt zählt
+  er: genau eine Herabstufung wirkt, die andere scheitert am Trigger **oder** trifft 0 Zeilen.
+- Läuft die lokale Instanz schon seit der Zeit vor `supabase/functions/`, antwortet das Gateway mit
+  `503 name resolution failed`. Abhilfe: `pnpm db:stop && pnpm db:start`.
+
+**Folgeaufgaben** (siehe „Später“): Passwortwechsel beim ersten Login, „Passwort ändern“, Einladung
+per E-Mail, Mitarbeitende bearbeiten und deaktivieren.
+
+---
+
 ## Später, ausdrücklich nicht jetzt
 
 Reihenfolge nach Nutzen, jeweils mit der Entscheidung, die den Weg offen gehalten hat:
@@ -887,7 +946,10 @@ Reihenfolge nach Nutzen, jeweils mit der Entscheidung, die den Weg offen gehalte
 | Kundenkonten (Login, „meine Buchungen") | `user_id` verknüpfen, Policies greifen bereits | E4, E13, E26 |
 | ~~Mitarbeitende + Rollen~~ → **Phase 11** (`staff_members`, `staff_roles`) | `is_staff()` **eine** Funktion ändern | E13, E52–E54 |
 | Fähigkeitsfunktionen statt `is_staff()` (Abteilungsrollen) — **vor** der dritten Rolle | alle Policies auf Fähigkeiten umstellen | E53 |
-| Admin-Login, `/admin*`-Schutz, Benutzerverwaltung + Edge Function (`auth.admin.*`) | Frontend + eine Edge Function, die `is_admin()` prüft | E35, E52–E54 |
+| ~~Admin-Login, `/admin*`-Schutz, Benutzerverwaltung + Edge Function (`auth.admin.*`)~~ → PR #12, #13, **Phase 12** | | E35, E52–E55 |
+| Mitarbeitende bearbeiten und deaktivieren | `update` auf `staff_members` (RLS erlaubt es Admins schon), Trigger E54 greift | E52, E54 |
+| Passwortwechsel beim ersten Login erzwingen, „Passwort ändern“ | Markierung am Konto, eigene Seite, Prüfung im Router | E55 |
+| Einladung per E-Mail statt Startpasswort | `inviteUserByEmail`, SMTP in der Cloud, Seite zum Passwort-Setzen | E55 |
 | Admin-Live-Liste per Realtime **Broadcast** (nicht `postgres_changes`) | Trigger + Kanal | E6 |
 | Zahlungen | neue Tabellen + Edge Function für externe Effekte | E6, E11 (`pending`) |
 | Weitere Rate-Plans, Belegungspreise | Datenzeilen statt Schemaänderung | E5 |

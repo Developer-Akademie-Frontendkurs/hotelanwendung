@@ -1437,12 +1437,76 @@ dann wäre die Regel eine Absprache, keine Regel (Leitsatz 1).
 
 ---
 
+## 4m. Entschieden (Runde 13) — Mitarbeitende anlegen
+
+Ausgangslage: Phase 11 hat Mitarbeitende und Rollen in der Datenbank angelegt, Login, Routenschutz
+und die Liste der Mitarbeitenden gibt es im Frontend. Eine Zeile in `staff_members` braucht aber
+vorher ein Benutzerkonto in `auth.users`, und das kann nur der Service-Role-Key anlegen (E35).
+Umgesetzt in **Phase 12** des Umsetzungsplans (2026-12-16).
+
+Grilling-Runde vom 2026-12-16 (Q1–Q15, alle Empfehlungen angenommen):
+
+| #   | Frage                              | Entscheidung                                                                                             |
+| --- | ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Q1  | Wo wird angelegt?                  | Edge Function `create-staff-member`, prüft selbst `is_admin()`, Rollback des Kontos bei Fehler (E55)     |
+| Q2  | Wie bekommt die Person Zugang?     | Startpasswort, das der Admin vergibt und persönlich weitergibt. Keine Einladung per E-Mail               |
+| Q3  | Felder                             | Vorname, Nachname, E-Mail, Rolle (aus `staff_roles`), Startpasswort. Neu angelegt ist immer aktiv        |
+| Q4  | E-Mail schon vergeben?             | Immer ablehnen (`email_vergeben`) – auch wenn das Konto zu einem Kunden gehört                           |
+| Q5  | Oberfläche                         | Dialog über `openModal()` in der Mitarbeiterverwaltung, danach Liste neu laden                           |
+| Q6  | Gestaltung                         | Kein Figma – bestehender Admin-Stil                                                                      |
+| Q7  | Validierung                        | In der Function **und** im Formular, dieselben Regeln; Fehler als deutsche Codes mit Prüffunktion        |
+| Q8  | Branch                             | `feature/staff-create` von `main`                                                                        |
+| Q9  | Passwortregeln                     | mindestens 12 Zeichen (höchstens 72 Byte, Grenze von bcrypt). Globale Supabase-Einstellung bleibt        |
+| Q10 | Passwortfeld                       | Ein Feld mit Anzeigen/Verbergen, ohne Wiederholung, ohne Generator                                       |
+| Q11 | Passwortwechsel beim ersten Login? | Nicht jetzt – Folgeaufgabe                                                                               |
+| Q12 | Vorauswahl der Rolle               | `staff`, damit niemand aus Versehen Admin wird                                                           |
+| Q13 | Rückmeldung                        | Erfolgshinweis über der Liste (`role="status"`)                                                          |
+| Q14 | Tests                              | Integrationstests der Function (`pnpm test:db`) und Unit-Tests der Validierung und der Antwortauswertung |
+| Q15 | Schnitt                            | Vier Schritte (Function, Service, Oberfläche, Doku), je ein Commit nach Freigabe                         |
+
+### E55 — Mitarbeitende entstehen über die Edge Function `create-staff-member`, mit Startpasswort
+
+**Entscheidung:**
+
+1. Die Edge Function `supabase/functions/create-staff-member` legt das Benutzerkonto per
+   `auth.admin.createUser` an (`email_confirm: true`, Startpasswort) und danach die Zeile in
+   `staff_members`. Scheitert die Zeile, löscht sie das Konto wieder (Rollback). Ob die Rolle
+   existiert, prüft sie nicht vorher – das entscheidet der Fremdschlüssel (`23503` →
+   `ungueltige_eingabe` mit Feld `role`).
+2. Sie prüft den Aufrufer **selbst**: gültige Sitzung (`auth.getUser`) → sonst `nicht_angemeldet`
+   (401), dann `is_admin()` mit dem Token des Aufrufers → sonst `keine_berechtigung` (403).
+   `verify_jwt = false` in `config.toml`, weil die Gateway-Prüfung die neuen `sb_…`-Keys nicht als
+   JWT versteht.
+3. Antworten: `201 { id }` oder `{ error, fields? }` mit den Codes `nicht_angemeldet`,
+   `keine_berechtigung`, `ungueltige_eingabe`, `email_vergeben`, `serverfehler`. Deutsch wie die Codes
+   der Datenbank (E54).
+4. Eingaberegeln und Antwortvertrag liegen in `supabase/functions/_shared/` und werden von Function,
+   Frontend und Tests gemeinsam genutzt – reines TypeScript ohne eigene Importe.
+5. Den **ersten Admin der Cloud** legt man einmalig über das Supabase-Dashboard an (Konto unter
+   _Authentication_, dann Zeile in `staff_members`). Die Function selbst verlangt schon einen Admin.
+
+**Begründung:** Ein Konto in `auth.users` anzulegen geht nur mit dem Service-Role-Key, und der gehört
+nie in den Browser (E35). Eine SQL-Funktion, die direkt in `auth.users` schreibt, umginge Supabase
+Auth (Passwort-Hashing, Bestätigung). Die Rechteprüfung in der Function ersetzt RLS nicht, sondern
+ergänzt sie: Die Function schreibt mit dem Service-Role-Key, RLS greift dort nicht. Das Startpasswort
+ist einfacher als eine Einladung (kein SMTP, keine Seite zum Passwort-Setzen, lokal sofort testbar).
+Der Preis: Der Admin kennt das Passwort, bis die Person es ändert.
+
+**Verworfen:** Einladung per E-Mail (`inviteUserByEmail`) – vorerst, siehe Folgeaufgaben. Ein
+bestehendes Konto zur Mitarbeiter:in machen (Q4) – ein Admin könnte so fremde Konten übernehmen.
+`verify_jwt = true` – lehnt mit den neuen Keys jeden Aufruf ab.
+
+**Folgeaufgaben:** Passwortwechsel beim ersten Login erzwingen, „Passwort ändern“, Einladung per
+E-Mail, Mitarbeitende bearbeiten und deaktivieren (E52: Deaktivieren statt Löschen).
+
+---
+
 ## 5. Offene Punkte
 
 | #   | Frage | hängt an |
 | --- | ----- | -------- |
 
-**Die Frontier ist leer** — alle Entscheidungen des Entscheidungsbaums sind getroffen (E1–E54).
+**Die Frontier ist leer** — alle Entscheidungen des Entscheidungsbaums sind getroffen (E1–E55).
 E52–E54 (Mitarbeitende und Rollen) sind seit 2026-12-02 **umgesetzt** (Phase 11 im Umsetzungsplan).
 
 Der zuvor offene Punkt ist erledigt: Die **Umsetzungsinterpretation in E28** (feine Sperrgründe nur
@@ -1502,3 +1566,4 @@ Für den Call als Zusammenfassung auf einer Folie:
 | 2026-09-16 | Runde 9: **E47** — Frühstück als eigener Posten (`services`, `booking_extras`, `bookings.extras_amount_cents`/`grand_total_cents`, `p_with_breakfast`). Zusatzleistungen damit aus dem Scope-Zaun E15 heraus; `schema.md` um beide Tabellen und die RLS-Zeilen ergänzt |
 | 2026-11-25 | Runde 12: **E52–E54** — Mitarbeitende (`staff_members`) und Rollen (`staff_roles`), `is_staff()`/`is_admin()`/`current_staff_member_id()` lesen die Tabelle, Admin-Invariante per Trigger. Nachträge in E13, E35, E38. Phase 11 und V18 im Umsetzungsplan, `GLOSSARY.md` neu, `schema.md` ergänzt. **Nur geplant, nicht umgesetzt** |
 | 2026-12-02 | **Phase 11 umgesetzt:** Migration `20261202101000_staff_members.sql`, lokaler Seed-Admin (V18), `staff-members.spec.ts` (23 Fälle) und Staff-Fälle in `availability.spec.ts`. Nachträge in E38 (Staff-Zweig getestet) und E53 (`is_admin()` über `current_staff_member_id()`). `schema.md` ohne „geplant“ |
+| 2026-12-16 | Runde 13: **E55** — Mitarbeitende anlegen über die Edge Function `create-staff-member` (Startpasswort, Rollback, `verify_jwt = false`, Rechteprüfung in der Function). **Phase 12 umgesetzt:** Function, Service, Dialog in der Mitarbeiterverwaltung, `create-staff-member.spec.ts` (13 Fälle) |

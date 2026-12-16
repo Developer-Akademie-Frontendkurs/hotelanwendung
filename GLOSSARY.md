@@ -40,3 +40,8 @@ _Vermeiden_: Gruppe, Berechtigung (das ist die feinere Ebene darunter)
 Ein:e aktive:r Mitarbeiter:in mit der Rolle `admin`. Nur Admins verwalten das Personal. Es gibt immer
 mindestens einen aktiven Admin.
 _Vermeiden_: Superuser, Root, Service-Role
+
+**Startpasswort**:
+Das Passwort, das ein Admin beim Anlegen einer Mitarbeiter:in vergibt und ihr persönlich weitergibt.
+Mindestens 12 Zeichen.
+_Vermeiden_: Einmalpasswort, Initialpasswort, Einladung (das wäre der Weg per E-Mail)

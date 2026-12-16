@@ -3,7 +3,7 @@
 > **Dies ist das normative Dokument.** Artifact-Seite und FigJam-Board sind **Ableitungen** (E9).
 > Geändert wird immer erst hier.
 >
-> Begründung jeder Entscheidung: [README.md](./README.md) (E1–E54).
+> Begründung jeder Entscheidung: [README.md](./README.md) (E1–E55).
 > Umsetzung: [umsetzungsplan.md](./umsetzungsplan.md).
 
 ---

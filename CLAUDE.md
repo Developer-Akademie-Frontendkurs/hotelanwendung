@@ -23,7 +23,7 @@ pnpm format        # Prettier über das gesamte Repo
 
 Einzelnen Test ausführen: `pnpm vitest run <pfad-oder-name>` bzw. `pnpm vitest -t "<testname>"`.
 
-Es gibt keine separate `vitest.config.ts` – Vitest nutzt die Standardkonfiguration und findet `*.spec.ts`-Dateien im gesamten Projekt.
+`pnpm test` (`vitest.config.ts`) läuft ohne Docker über `src/**/*.spec.ts` und `supabase/functions/_shared/**/*.spec.ts`. Datenbanktests unter `supabase/tests/` laufen getrennt über `pnpm test:db` (`vitest.db.config.ts`) und brauchen `pnpm db:start` – dazu gehören auch die Tests der Edge Functions.
 
 ## Architektur
 
@@ -74,7 +74,9 @@ Weil alle Views ihr HTML als String bauen und per `innerHTML` einsetzen, ist XSS
 ### Admin-Bereich
 
 - `/admin*`-Routen nutzen `AdminLayout` (Seitenleiste + Kopfzeile, nur Desktop) statt `MainLayout`; `/admin/login` hat `layout: 'blank'`. Routenschutz über Route-Optionen: `requiresStaff` (sonst → `/admin/login`) und `requiresAdmin` (Nicht-Admins → `/admin/dashboard`), geprüft über `auth.service.ts` (`is_staff()`/`is_admin()`). Admin-Menüpunkte mit `adminOnly` blendet das Layout erst nach `is_admin()` ein. Views navigieren per `navigate()` aus `src/router/navigation.ts`.
-- In der Datenbank gibt es Mitarbeitende und Rollen bereits (Phase 11, E52–E54): `staff_members` + `staff_roles`, `is_staff()` (aktiv, jede Rolle), `is_admin()` und `current_staff_member_id()`. Ein Trigger verhindert, dass der letzte aktive Admin verschwindet oder ein Admin sich selbst die Rechte entzieht. Nach `pnpm db:reset` existiert ein lokaler Admin (Zugangsdaten in `README.md`/`.env.example`, **nur lokal**, nie `db push --include-seed`). Personal wird später über eine Edge Function mit `auth.admin.*` angelegt, die vorher `is_admin()` prüft – der Service-Role-Key kommt nie ins Frontend.
+- In der Datenbank gibt es Mitarbeitende und Rollen bereits (Phase 11, E52–E54): `staff_members` + `staff_roles`, `is_staff()` (aktiv, jede Rolle), `is_admin()` und `current_staff_member_id()`. Ein Trigger verhindert, dass der letzte aktive Admin verschwindet oder ein Admin sich selbst die Rechte entzieht. Nach `pnpm db:reset` existiert ein lokaler Admin (Zugangsdaten in `README.md`/`.env.example`, **nur lokal**, nie `db push --include-seed`). Personal legt die Edge Function `supabase/functions/create-staff-member` an (`auth.admin.createUser` mit Startpasswort + Zeile in `staff_members`, Rollback des Accounts bei Fehler). Sie prüft Sitzung und `is_admin()` selbst (`verify_jwt = false` in `config.toml`, weil das Gateway die neuen `sb_…`-Keys nicht als JWT versteht) und antwortet mit deutschen Fehlercodes (`email_vergeben` …). Der Service-Role-Key bleibt in der Function, nie im Frontend.
+- Code, den Edge Function und Frontend teilen (Eingaberegeln, Antwortvertrag), liegt in `supabase/functions/_shared/` – reines TypeScript **ohne eigene Imports**, weil Deno Importe mit `.ts`-Endung verlangt und Vite/tsc sie ohne. Das Frontend importiert es direkt (`staff.service.ts` → `createStaffMember()`, Texte in `AdminStaffView/messages.ts`); Unit-Tests daneben laufen mit `pnpm test`. Edge Functions laufen unter Deno: `npm:`-Importe, Global `Deno`; ESLint prüft sie ohne Typinformation, `pnpm build` gar nicht.
+- Die Mitarbeiterverwaltung (`AdminStaffView`) legt Personal über einen Dialog an: Markup in `staffForm.template.ts`, Logik in `createStaffMemberDialog.ts`. Admin-Dialoge nutzen `openModal()` mit `className` (Admin-Stil statt Gästeseite); den zurückgegebenen `close()` ruft die View in `destroy()` auf, weil der Dialog in `<body>` liegt und sonst den Seitenwechsel überlebt.
 
 ## Code-Konventionen
 
