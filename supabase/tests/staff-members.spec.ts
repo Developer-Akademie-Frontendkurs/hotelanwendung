@@ -242,12 +242,18 @@ describe('staff_members: Mitarbeitende und Rollen (E52–E54)', () => {
             expect(deactivateError).toBeNull();
 
             const results = await Promise.all([
-                firstClient.from('staff_members').update({ role: 'staff' }).eq('id', second.id),
-                secondClient.from('staff_members').update({ role: 'staff' }).eq('id', first.id),
+                firstClient.from('staff_members').update({ role: 'staff' }).eq('id', second.id).select('id'),
+                secondClient.from('staff_members').update({ role: 'staff' }).eq('id', first.id).select('id'),
             ]);
-            const failed = results.filter((result) => result.error !== null);
-            expect(failed).toHaveLength(1);
-            expectRaised(failed[0]?.error ?? null, 'letzter_admin');
+
+            // Checks the outcome, not the timing. The losing request either overlaps and hits the
+            // trigger (`letzter_admin`) or arrives after the other one committed: then its sender is
+            // no admin anymore, RLS hides every row and the update silently matches 0 rows.
+            const applied = results.filter((result) => result.error === null && result.data.length === 1);
+            const rejected = results.filter((result) => result.error !== null || result.data.length === 0);
+            expect(applied).toHaveLength(1);
+            expect(rejected).toHaveLength(1);
+            if (rejected[0]?.error) expectRaised(rejected[0].error, 'letzter_admin');
             expect(await activeAdminIds()).toHaveLength(1);
         });
     });
