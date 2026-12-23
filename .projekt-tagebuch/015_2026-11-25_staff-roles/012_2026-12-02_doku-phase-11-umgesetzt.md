@@ -139,4 +139,4 @@ Doku und Code stimmen wieder überein. Wer das Projekt neu kennenlernt, findet i
 
 ---
 
-[📓 Index](../000_index.md) · [↑ Branch-Übersicht](../015_2026-11-25_staff-roles.md)
+[📓 Index](../000_index.md) · [↑ Branch-Übersicht](../015_2026-11-25_staff-roles.md) · [Nächster Commit →](../016_2026-12-10_admin-dashboard/001_2026-12-10_admin-login-routenschutz-und-layout.md)

@@ -16,13 +16,15 @@ Ziel dieses Tagebuchs ist es, für Lernende nachvollziehbar zu machen, **was** i
 
 ## Branch-Übersicht
 
-Die Branches sind chronologisch nach ihrem ersten Commit sortiert. Inhaltlich bauen sie aufeinander auf: `spa-struktur` setzt auf `project-setup` auf, `testing-spike` auf `spa-struktur`, `startseite-erstellen` auf `testing-spike`, `buchungs-seite` auf `startseite-erstellen`, `datenbank-anbindung` auf `buchungs-seite`, `buchungsseite-ui-fertigstellen` auf `datenbank-anbindung` und `verbindung-ui-zu-datenbank` auf `main`. Mit dem Merge von Pull Request #5 (2026-11-04) waren alle bis dahin begonnenen Branches in `main` aufgenommen. Danach folgen kleine, kurzlebige Branches, die jeweils direkt von `main` abzweigen und per eigenem Pull Request zurückfließen: `favicon-hinterlegen` (PR #6), `fix-inputs-on-booking-page` (PR #7), `bugfix--CSP-für-google-maps-fix` (PR #8), `feature/calendar-unavailable-days` (PR #9), `feature/room-slider` (PR #10) und `feature/staff-roles` (PR #11, zweigt vom Merge von PR #10 ab).
+Die Branches sind chronologisch nach ihrem ersten Commit sortiert. Inhaltlich bauen sie aufeinander auf: `spa-struktur` setzt auf `project-setup` auf, `testing-spike` auf `spa-struktur`, `startseite-erstellen` auf `testing-spike`, `buchungs-seite` auf `startseite-erstellen`, `datenbank-anbindung` auf `buchungs-seite`, `buchungsseite-ui-fertigstellen` auf `datenbank-anbindung` und `verbindung-ui-zu-datenbank` auf `main`. Mit dem Merge von Pull Request #5 (2026-11-04) waren alle bis dahin begonnenen Branches in `main` aufgenommen. Danach folgen kleine, kurzlebige Branches, die jeweils direkt von `main` abzweigen und per eigenem Pull Request zurückfließen: `favicon-hinterlegen` (PR #6), `fix-inputs-on-booking-page` (PR #7), `bugfix--CSP-für-google-maps-fix` (PR #8), `feature/calendar-unavailable-days` (PR #9), `feature/room-slider` (PR #10) `feature/staff-roles` (PR #11, zweigt vom Merge von PR #10 ab), `feature/admin-dashboard` (PR #12), `feat-mitarbentenden-uebersicht.ma` (PR #13, baut auf `feature/admin-dashboard` auf), `feature/staff-create` (PR #14) und `feature/staff-edit` (zweigt vom Merge von PR #14 ab, noch offen).
 
 Eine Besonderheit ab Branch 006: `buchungsseite-ui-fertigstellen` wurde **von** `datenbank-anbindung` abgezweigt, bevor dieser gemergt war. Deshalb kamen beide Branches gemeinsam über **einen** Pull Request (#4) in `main` – im `git log` von `main` stehen die Datenbank-Commits und die UI-Commits direkt hintereinander.
 
 Eine weitere Besonderheit betrifft Branch 012: `feat-ausgebuchte-tage-im-callender-anzeigen` enthält keinen eigenen Commit. Der Commit `e08e20d` entstand direkt auf `main`; der Branch wurde erst danach an dieser Stelle angelegt und ist hier dokumentiert, damit der Commit nicht fehlt. Das eigentliche Kalender-Feature steckt in Branch 013, `feature/calendar-unavailable-days`, gemergt über Pull Request #9.
 
-Ähnlich bei Branch 014: Das Update der Supabase-CLI (`81ce9db`) entstand direkt auf `main`, unmittelbar bevor `feature/room-slider` dort abgezweigt wurde. Es ist deshalb als erster Commit dieses Branches dokumentiert. Reine Tagebuch-Commits auf `main` (`8f61c6b`, `a611925`, `9e5929f`) werden nicht eigens beschrieben.
+Ähnlich bei Branch 014: Das Update der Supabase-CLI (`81ce9db`) entstand direkt auf `main`, unmittelbar bevor `feature/room-slider` dort abgezweigt wurde. Es ist deshalb als erster Commit dieses Branches dokumentiert. Reine Tagebuch-Commits auf `main` (`8f61c6b`, `a611925`, `9e5929f`, `e96529a`) werden nicht eigens beschrieben.
+
+Der Branch `feat-admin-login-dasghboard-emploee-view` zeigt auf den Tagebuch-Commit `e96529a` auf `main` und enthält keinen eigenen Commit. Er hat deshalb keinen eigenen Eintrag; Login, Dashboard und Mitarbeiteransicht sind in den Branches 016 und 017 dokumentiert.
 
 | Nr.                                                                  | Datum      | Branch                                      | Commits | Status                                         |
 | -------------------------------------------------------------------- | ---------- | ------------------------------------------- | ------- | ---------------------------------------------- |
@@ -41,6 +43,10 @@ Eine weitere Besonderheit betrifft Branch 012: `feat-ausgebuchte-tage-im-callend
 | [013](013_2026-11-18_calendar-unavailable-days.md)                   | 2026-11-18 | feature/calendar-unavailable-days           | 1       | gemergt in `main`                              |
 | [014](014_2026-11-25_room-slider.md)                                 | 2026-11-25 | feature/room-slider                         | 3       | gemergt in `main` (1 Commit direkt auf `main`) |
 | [015](015_2026-11-25_staff-roles.md)                                 | 2026-11-25 | feature/staff-roles                         | 12      | gemergt in `main`                              |
+| [016](016_2026-12-10_admin-dashboard.md)                             | 2026-12-10 | feature/admin-dashboard                     | 1       | gemergt in `main`                              |
+| [017](017_2026-12-10_feat-mitarbentenden-uebersicht-ma.md)           | 2026-12-10 | feat-mitarbentenden-uebersicht.ma           | 2       | gemergt in `main`                              |
+| [018](018_2026-12-16_staff-create.md)                                | 2026-12-16 | feature/staff-create                        | 5       | gemergt in `main`                              |
+| [019](019_2026-12-16_staff-edit.md)                                  | 2026-12-16 | feature/staff-edit                          | 4       | offen                                          |
 
 ## Wie lese ich dieses Tagebuch?
 
