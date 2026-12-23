@@ -1,15 +1,22 @@
 /**
- * Staff members: reading via RLS (own row, admins all rows) and creating via the Edge Function
- * `create-staff-member`, which only admins may call.
+ * Staff members: reading via RLS (own row, admins all rows), creating via the Edge Function
+ * `create-staff-member` and editing via a direct update – both only for admins.
  */
 
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { getCurrentUserId } from './auth.service';
 import type { Tables } from '../types/database.types';
-import type { CreateStaffMemberField, CreateStaffMemberInput } from '../../../supabase/functions/_shared/staffMemberInput';
+import type { CreateStaffMemberField, CreateStaffMemberInput, UpdateStaffMemberField, UpdateStaffMemberInput } from '../../../supabase/functions/_shared/staffMemberInput';
 import { isCreateStaffMemberErrorCode, type CreateStaffMemberErrorCode } from '../../../supabase/functions/_shared/createStaffMemberResponse';
 
 const INPUT_FIELDS: readonly CreateStaffMemberField[] = ['firstName', 'lastName', 'email', 'role', 'password'];
+
+/** Raised by the trigger `guard_staff_member_admins` (E54). */
+const ADMIN_GUARD_CODES = ['eigene_admin_rechte', 'letzter_admin'] as const;
+
+// Postgres: foreign key violation – here an unknown role code.
+const FOREIGN_KEY_VIOLATION = '23503';
 
 export type StaffMemberProfile = Pick<Tables<'staff_members'>, 'first_name' | 'last_name' | 'email'>;
 
@@ -20,11 +27,19 @@ export type CreateStaffMemberRejectionCode = Exclude<CreateStaffMemberErrorCode,
 
 export type CreateStaffMemberResult = { ok: true; id: string } | { ok: false; code: CreateStaffMemberRejectionCode; fields: CreateStaffMemberField[] };
 
+export type AdminGuardCode = (typeof ADMIN_GUARD_CODES)[number];
+
+/** `nicht_gefunden`: the update hit no row – deleted or hidden by RLS. Everything else is thrown. */
+export type UpdateStaffMemberRejectionCode = AdminGuardCode | 'nicht_gefunden' | 'ungueltige_eingabe';
+
+export type UpdateStaffMemberResult = { ok: true } | { ok: false; code: UpdateStaffMemberRejectionCode; fields: UpdateStaffMemberField[] };
+
 export type StaffMemberListItem = {
     id: string;
     firstName: string;
     lastName: string;
     email: string;
+    role: string;
     roleLabel: string;
     isActive: boolean;
     createdAt: string;
@@ -32,10 +47,8 @@ export type StaffMemberListItem = {
 
 /** The signed-in staff member – `null` without session or staff row. */
 export async function fetchCurrentStaffMember(): Promise<StaffMemberProfile | null> {
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError) throw new Error(`Sitzung konnte nicht gelesen werden: ${sessionError.message}`);
-    const userId = sessionData.session?.user.id;
-    if (!userId) return null;
+    const userId = await getCurrentUserId();
+    if (userId === null) return null;
 
     const { data, error } = await supabase.from('staff_members').select('first_name, last_name, email').eq('id', userId).maybeSingle();
     if (error) throw new Error(`staff_members konnte nicht geladen werden: ${error.message}`);
@@ -53,6 +66,7 @@ export async function fetchStaffMembers(): Promise<StaffMemberListItem[]> {
             firstName: row.first_name,
             lastName: row.last_name,
             email: row.email,
+            role: row.role,
             roleLabel: row.staff_roles.label,
             isActive: row.is_active,
             createdAt: row.created_at,
@@ -87,6 +101,36 @@ export async function createStaffMember(input: CreateStaffMemberInput): Promise<
 
     if (!isRecord(data) || typeof data.id !== 'string') throw new Error('create-staff-member hat eine unerwartete Antwort geliefert.');
     return { ok: true, id: data.id };
+}
+
+/** Saves names, role and status. Trigger and foreign key rejections come back as result, everything else is thrown. */
+export async function updateStaffMember(id: string, input: UpdateStaffMemberInput): Promise<UpdateStaffMemberResult> {
+    const { data, error } = await supabase
+        .from('staff_members')
+        .update({ first_name: input.firstName, last_name: input.lastName, role: input.role, is_active: input.isActive })
+        .eq('id', id)
+        .select('id');
+
+    if (error) {
+        const rejection = parseUpdateError(error);
+        if (rejection === null) throw new Error(`staff_members konnte nicht gespeichert werden: ${error.message}`);
+        return rejection;
+    }
+
+    // RLS does not fail, it hides the row: without `select` this would look like a success.
+    if (data.length === 0) return { ok: false, code: 'nicht_gefunden', fields: [] };
+    return { ok: true };
+}
+
+/** `null` for every error that is not an expected rejection. */
+export function parseUpdateError(error: { code: string; message: string }): Extract<UpdateStaffMemberResult, { ok: false }> | null {
+    if (error.code === FOREIGN_KEY_VIOLATION) return { ok: false, code: 'ungueltige_eingabe', fields: ['role'] };
+    if (isAdminGuardCode(error.message)) return { ok: false, code: error.message, fields: [] };
+    return null;
+}
+
+export function isAdminGuardCode(value: unknown): value is AdminGuardCode {
+    return typeof value === 'string' && (ADMIN_GUARD_CODES as readonly string[]).includes(value);
 }
 
 /** `null` for `serverfehler` and anything that is not a known answer of the function. */

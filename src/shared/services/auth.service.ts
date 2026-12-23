@@ -32,6 +32,13 @@ export async function signOut(): Promise<void> {
     if (error) throw new Error(`Abmelden fehlgeschlagen: ${error.message}`);
 }
 
+/** Id of the signed-in user – `null` without session. */
+export async function getCurrentUserId(): Promise<string | null> {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw new Error(`Sitzung konnte nicht gelesen werden: ${error.message}`);
+    return data.session?.user.id ?? null;
+}
+
 /** `true` if a session exists and its user is an active staff member. */
 export async function isStaffSignedIn(): Promise<boolean> {
     const { data, error } = await supabase.auth.getSession();

@@ -2,9 +2,13 @@ import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const invoke = vi.fn();
-vi.mock('./supabase', () => ({ supabase: { functions: { invoke } } }));
+const select = vi.fn();
+const eq = vi.fn(() => ({ select }));
+const update = vi.fn(() => ({ eq }));
+const from = vi.fn(() => ({ update }));
+vi.mock('./supabase', () => ({ supabase: { functions: { invoke }, from } }));
 
-const { createStaffMember } = await import('./staff.service');
+const { createStaffMember, updateStaffMember } = await import('./staff.service');
 
 const input = { firstName: 'Erika', lastName: 'Muster', email: 'erika@karawanken-hof.at', role: 'staff', password: 'start-passwort-1' };
 
@@ -14,6 +18,7 @@ function httpError(status: number, body: string): { data: null; error: Functions
 
 beforeEach((): void => {
     invoke.mockReset();
+    select.mockReset();
 });
 
 describe('createStaffMember', () => {
@@ -64,5 +69,44 @@ describe('createStaffMember', () => {
         invoke.mockResolvedValue({ data: {}, error: null });
 
         await expect(createStaffMember(input)).rejects.toThrow('unerwartete Antwort');
+    });
+});
+
+describe('updateStaffMember', () => {
+    const changes = { firstName: 'Erika', lastName: 'Muster', role: 'admin', isActive: false };
+
+    it('updates exactly the row with the given id', async () => {
+        select.mockResolvedValue({ data: [{ id: 'id-1' }], error: null });
+
+        await expect(updateStaffMember('id-1', changes)).resolves.toEqual({ ok: true });
+        expect(from).toHaveBeenCalledWith('staff_members');
+        expect(update).toHaveBeenCalledWith({ first_name: 'Erika', last_name: 'Muster', role: 'admin', is_active: false });
+        expect(eq).toHaveBeenCalledWith('id', 'id-1');
+    });
+
+    it('returns nicht_gefunden when no row was hit (deleted or hidden by RLS)', async () => {
+        select.mockResolvedValue({ data: [], error: null });
+
+        await expect(updateStaffMember('id-1', changes)).resolves.toEqual({ ok: false, code: 'nicht_gefunden', fields: [] });
+    });
+
+    it.each(['eigene_admin_rechte', 'letzter_admin'])('returns the trigger code %s as rejection', async (code: string) => {
+        select.mockResolvedValue({ data: null, error: { code: 'P0001', message: code } });
+
+        await expect(updateStaffMember('id-1', changes)).resolves.toEqual({ ok: false, code, fields: [] });
+    });
+
+    it('returns an unknown role as invalid role field', async () => {
+        select.mockResolvedValue({ data: null, error: { code: '23503', message: 'violates foreign key constraint' } });
+
+        await expect(updateStaffMember('id-1', changes)).resolves.toEqual({ ok: false, code: 'ungueltige_eingabe', fields: ['role'] });
+    });
+
+    it('throws on any other error, including unknown trigger messages', async () => {
+        select.mockResolvedValueOnce({ data: null, error: { code: 'P0001', message: 'anderer_fehler' } });
+        await expect(updateStaffMember('id-1', changes)).rejects.toThrow('staff_members konnte nicht gespeichert werden');
+
+        select.mockResolvedValueOnce({ data: null, error: { code: '', message: 'Failed to fetch' } });
+        await expect(updateStaffMember('id-1', changes)).rejects.toThrow();
     });
 });

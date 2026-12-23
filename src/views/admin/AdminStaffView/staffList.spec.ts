@@ -8,6 +8,7 @@ function staffMember(firstName: string, lastName: string, overrides: Partial<Sta
         firstName,
         lastName,
         email: `${firstName.toLowerCase()}@karawanken-hof.at`,
+        role: 'staff',
         roleLabel: 'Mitarbeiter:in',
         isActive: true,
         createdAt: '2026-12-02T10:00:00Z',
