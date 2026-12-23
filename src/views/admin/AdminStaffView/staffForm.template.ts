@@ -7,14 +7,25 @@ export type RoleOptionView = {
     selected: boolean;
 };
 
+export type EditFormView = {
+    firstName: string;
+    lastName: string;
+    email: string;
+    isActive: boolean;
+    roles: readonly RoleOptionView[];
+    /** Own row: role and status are locked (E54). */
+    isOwnRow: boolean;
+};
+
 export const STAFF_DIALOG_CLASSES =
     'm-auto w-[calc(100%-2rem)] max-w-[35rem] rounded-[7px] border border-admin-border bg-admin-background p-0 font-lato text-admin-ink shadow-lg backdrop:bg-admin-ink/50';
 
 const FIELD_CLASSES =
-    'w-full min-w-0 rounded-[5px] border border-admin-border bg-admin-background px-3 py-2 text-16 text-admin-ink focus:outline-none focus:ring-2 focus:ring-admin-border aria-[invalid=true]:border-red-700';
+    'w-full min-w-0 rounded-[5px] border border-admin-border bg-admin-background px-3 py-2 text-16 text-admin-ink focus:outline-none focus:ring-2 focus:ring-admin-border aria-[invalid=true]:border-red-700 disabled:cursor-not-allowed disabled:opacity-60';
 
-const PRIMARY_BUTTON_CLASSES =
-    'cursor-pointer rounded-[6px] bg-admin-ink px-4 py-2 font-semibold text-16 text-admin-background hover:opacity-90 disabled:cursor-wait disabled:opacity-50';
+const PRIMARY_BUTTON_BASE_CLASSES = 'cursor-pointer rounded-[6px] bg-admin-ink px-4 py-2 font-semibold text-16 text-admin-background hover:opacity-90 disabled:opacity-50';
+
+const PRIMARY_BUTTON_CLASSES = `${PRIMARY_BUTTON_BASE_CLASSES} disabled:cursor-wait`;
 
 const SECONDARY_BUTTON_CLASSES = 'cursor-pointer rounded-[6px] border border-admin-ink px-4 py-2 font-semibold text-16 hover:bg-admin-surface';
 
@@ -59,6 +70,54 @@ type FieldOptions = {
     value?: string;
     disabled?: boolean;
 };
+
+/** Submit stays disabled until something changed – the dialog enables it. */
+export function getEditFormHtml(view: EditFormView): string {
+    return /*html*/ `
+        <form id="staff-edit-form" novalidate class="flex flex-col gap-5">
+            <h2 id="staff-edit-title" class="font-bold text-24">Mitarbeiter:in bearbeiten</h2>
+
+            <div class="flex gap-4">
+                ${getInputFieldHtml('first-name', 'Vorname', 'text', { value: view.firstName })}
+                ${getInputFieldHtml('last-name', 'Nachname', 'text', { value: view.lastName })}
+            </div>
+            <div class="flex flex-col gap-1">
+                <span class="font-semibold text-16">E-Mail</span>
+                <p class="text-16 break-all">${escapeHtml(view.email)}</p>
+            </div>
+            ${view.isOwnRow ? getOwnRowHintHtml() : ''}
+            ${getRoleFieldHtml(view.roles, { disabled: view.isOwnRow })}
+            ${getActiveFieldHtml(view.isActive, view.isOwnRow)}
+
+            <p id="staff-edit-error" data-form-error role="alert" class="empty:hidden text-16 text-red-700"></p>
+
+            <div class="flex justify-end gap-3">
+                <button type="button" data-modal-close class="${SECONDARY_BUTTON_CLASSES}">Abbrechen</button>
+                <button type="submit" id="staff-edit-submit" disabled class="${PRIMARY_BUTTON_BASE_CLASSES} disabled:cursor-not-allowed">Speichern</button>
+            </div>
+        </form>
+    `;
+}
+
+function getOwnRowHintHtml(): string {
+    return /*html*/ `
+        <p class="rounded-[6px] border border-admin-border bg-admin-surface px-4 py-3 text-14">
+            Die eigene Rolle und den eigenen Status kann nur eine andere Administratorin oder ein anderer Administrator ändern.
+        </p>
+    `;
+}
+
+function getActiveFieldHtml(isActive: boolean, disabled: boolean): string {
+    return /*html*/ `
+        <div class="flex flex-col gap-1">
+            <label for="staff-is-active" class="flex items-center gap-3 font-semibold text-16 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}">
+                <input id="staff-is-active" name="is-active" type="checkbox"${isActive ? ' checked' : ''}${disabled ? ' disabled' : ''} aria-describedby="staff-is-active-hint" class="w-5 h-5 accent-admin-ink">
+                Aktiv
+            </label>
+            <p id="staff-is-active-hint" class="text-14 text-admin-ink/70">Inaktive Mitarbeitende können sich nicht mehr anmelden.</p>
+        </div>
+    `;
+}
 
 // autocomplete="off": the form describes another person, the browser would suggest the admin's own data.
 function getInputFieldHtml(name: string, label: string, type: string, { value = '', disabled = false }: FieldOptions = {}): string {

@@ -1,6 +1,7 @@
 import { escapeHtml } from '../../../shared/ui/html';
 
 export type StaffRowView = {
+    id: string;
     initials: string;
     fullName: string;
     email: string;
@@ -24,6 +25,7 @@ export function getStaffTableHtml(rows: readonly StaffRowView[]): string {
                         <th scope="col" class="${HEADER_CELL_CLASSES}">Rolle</th>
                         <th scope="col" class="${HEADER_CELL_CLASSES}">Status</th>
                         <th scope="col" class="${HEADER_CELL_CLASSES}">Angelegt am</th>
+                        <th scope="col" class="${HEADER_CELL_CLASSES}"><span class="sr-only">Aktionen</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -54,6 +56,9 @@ function getStaffRowHtml(row: StaffRowView): string {
             </td>
             <td class="${CELL_CLASSES}">${statusHtml}</td>
             <td class="${CELL_CLASSES}">${escapeHtml(row.createdAtLabel)}</td>
+            <td class="${CELL_CLASSES} text-right">
+                <button type="button" data-staff-edit="${escapeHtml(row.id)}" aria-label="${escapeHtml(row.fullName)} bearbeiten" class="cursor-pointer rounded-[6px] border border-admin-ink px-3 py-1 font-semibold text-14 text-admin-ink hover:bg-admin-surface disabled:cursor-wait disabled:opacity-50">Bearbeiten</button>
+            </td>
         </tr>
     `;
 }

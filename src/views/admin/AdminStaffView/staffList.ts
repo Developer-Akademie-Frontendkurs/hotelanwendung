@@ -15,6 +15,7 @@ export function sortStaffMembers(staffMembers: readonly StaffMemberListItem[]): 
 export function buildStaffRows(staffMembers: readonly StaffMemberListItem[]): StaffRowView[] {
     return sortStaffMembers(staffMembers).map(
         (staffMember: StaffMemberListItem): StaffRowView => ({
+            id: staffMember.id,
             initials: getInitials(staffMember.firstName, staffMember.lastName),
             fullName: `${staffMember.firstName} ${staffMember.lastName}`,
             email: staffMember.email,

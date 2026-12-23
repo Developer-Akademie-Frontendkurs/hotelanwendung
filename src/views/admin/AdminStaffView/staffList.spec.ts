@@ -43,6 +43,7 @@ describe('buildStaffRows', () => {
     it('prepares initials, full name and the creation date', () => {
         const [row] = buildStaffRows([staffMember('Maria', 'Huber', { createdAt: '2026-12-02T10:00:00Z' })]);
         expect(row).toEqual({
+            id: 'Maria-Huber',
             initials: 'MH',
             fullName: 'Maria Huber',
             email: 'maria@karawanken-hof.at',

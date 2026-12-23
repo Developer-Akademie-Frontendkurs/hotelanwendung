@@ -60,13 +60,12 @@ export function validateStaffMemberInput(value: unknown): StaffMemberInputResult
     if (input.email.length > EMAIL_MAX_LENGTH || !EMAIL_PATTERN.test(input.email)) fields.push('email');
     if (input.role === '') fields.push('role');
     if (input.password.length < PASSWORD_MIN_LENGTH || new TextEncoder().encode(input.password).length > PASSWORD_MAX_BYTES) fields.push('password');
-
+    // TODO: 1 oder 2 Frage zeichen Unterschied
     return fields.length === 0 ? { ok: true, input } : { ok: false, fields };
 }
 
 /** Same name rules as when creating; trims names and role. */
 export function validateStaffMemberUpdate(value: UpdateStaffMemberInput): StaffMemberUpdateResult {
-    debugger;
     const input: UpdateStaffMemberInput = normalizeUpdate(value);
 
     const fields: UpdateStaffMemberField[] = [];
