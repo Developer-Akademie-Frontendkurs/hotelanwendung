@@ -45,7 +45,7 @@ export function getCreateFormHtml(roles: readonly RoleOptionView[]): string {
             ${getRoleFieldHtml(roles)}
             ${getPasswordFieldHtml()}
 
-            <p id="staff-create-error" role="alert" class="empty:hidden text-16 text-red-700"></p>
+            <p id="staff-create-error" data-form-error role="alert" class="empty:hidden text-16 text-red-700"></p>
 
             <div class="flex justify-end gap-3">
                 <button type="button" data-modal-close class="${SECONDARY_BUTTON_CLASSES}">Abbrechen</button>
@@ -55,18 +55,23 @@ export function getCreateFormHtml(roles: readonly RoleOptionView[]): string {
     `;
 }
 
+type FieldOptions = {
+    value?: string;
+    disabled?: boolean;
+};
+
 // autocomplete="off": the form describes another person, the browser would suggest the admin's own data.
-function getInputFieldHtml(name: string, label: string, type: string): string {
+function getInputFieldHtml(name: string, label: string, type: string, { value = '', disabled = false }: FieldOptions = {}): string {
     return /*html*/ `
         <div class="flex flex-1 flex-col gap-1">
             <label for="staff-${name}" class="font-semibold text-16">${escapeHtml(label)}</label>
-            <input id="staff-${name}" name="${name}" type="${type}" autocomplete="off" aria-required="true" aria-describedby="staff-${name}-error" class="${FIELD_CLASSES}">
+            <input id="staff-${name}" name="${name}" type="${type}" value="${escapeHtml(value)}"${disabled ? ' disabled' : ''} autocomplete="off" aria-required="true" aria-describedby="staff-${name}-error" class="${FIELD_CLASSES}">
             ${getFieldErrorHtml(name)}
         </div>
     `;
 }
 
-function getRoleFieldHtml(roles: readonly RoleOptionView[]): string {
+function getRoleFieldHtml(roles: readonly RoleOptionView[], { disabled = false }: Pick<FieldOptions, 'disabled'> = {}): string {
     const optionsHtml = roles
         .map((role: RoleOptionView): string => /*html*/ `<option value="${escapeHtml(role.value)}"${role.selected ? ' selected' : ''}>${escapeHtml(role.label)}</option>`)
         .join('');
@@ -74,7 +79,7 @@ function getRoleFieldHtml(roles: readonly RoleOptionView[]): string {
     return /*html*/ `
         <div class="flex flex-col gap-1">
             <label for="staff-role" class="font-semibold text-16">Rolle</label>
-            <select id="staff-role" name="role" aria-required="true" aria-describedby="staff-role-error" class="${FIELD_CLASSES} cursor-pointer">${optionsHtml}</select>
+            <select id="staff-role" name="role"${disabled ? ' disabled' : ''} aria-required="true" aria-describedby="staff-role-error" class="${FIELD_CLASSES} cursor-pointer">${optionsHtml}</select>
             ${getFieldErrorHtml('role')}
         </div>
     `;

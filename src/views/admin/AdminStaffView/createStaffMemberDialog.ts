@@ -2,17 +2,17 @@ import { createStaffMember, type CreateStaffMemberResult, type StaffRoleOption }
 import { openModal, type ModalHandle } from '../../../shared/ui/modal';
 import { validateStaffMemberInput, type CreateStaffMemberField, type CreateStaffMemberInput } from '../../../../supabase/functions/_shared/staffMemberInput';
 import { CREATE_STAFF_MEMBER_ERROR_TEXTS, STAFF_MEMBER_FIELD_ERROR_TEXTS } from './messages';
+import { setFieldError, setSubmitting, showErrors, type StaffFormFields } from './staffFormHelpers';
 import * as staffFormTemplate from './staffForm.template';
 
 const DEFAULT_ROLE = 'staff';
 
-const FIELD_NAMES: Record<CreateStaffMemberField, string> = {
-    firstName: 'first-name',
-    lastName: 'last-name',
-    email: 'email',
-    role: 'role',
-    password: 'password',
+const FIELDS: StaffFormFields<CreateStaffMemberField> = {
+    names: { firstName: 'first-name', lastName: 'last-name', email: 'email', role: 'role', password: 'password' },
+    errorTexts: STAFF_MEMBER_FIELD_ERROR_TEXTS,
 };
+
+const SUBMIT_LABELS = { idle: 'Anlegen', busy: 'Wird angelegt …' };
 
 export type CreateStaffMemberDialogOptions = {
     roles: readonly StaffRoleOption[];
@@ -52,13 +52,13 @@ export function openCreateStaffMemberDialog(options: CreateStaffMemberDialogOpti
         if (!form) return;
         const validation = validateStaffMemberInput(readInput(form));
         if (!validation.ok) {
-            showErrors(form, validation.fields, CREATE_STAFF_MEMBER_ERROR_TEXTS.ungueltige_eingabe);
+            showErrors(form, FIELDS, validation.fields, CREATE_STAFF_MEMBER_ERROR_TEXTS.ungueltige_eingabe);
             return;
         }
 
         const { input } = validation;
-        showErrors(form, [], '');
-        setSubmitting(form, true);
+        showErrors(form, FIELDS, [], '');
+        setSubmitting(form, true, SUBMIT_LABELS);
 
         let result: CreateStaffMemberResult;
         try {
@@ -66,8 +66,8 @@ export function openCreateStaffMemberDialog(options: CreateStaffMemberDialogOpti
         } catch (error: unknown) {
             console.error(error);
             if (isOpen) {
-                setSubmitting(form, false);
-                showErrors(form, [], CREATE_STAFF_MEMBER_ERROR_TEXTS.serverfehler);
+                setSubmitting(form, false, SUBMIT_LABELS);
+                showErrors(form, FIELDS, [], CREATE_STAFF_MEMBER_ERROR_TEXTS.serverfehler);
             }
             return;
         }
@@ -79,11 +79,11 @@ export function openCreateStaffMemberDialog(options: CreateStaffMemberDialogOpti
         }
 
         if (!isOpen) return;
-        setSubmitting(form, false);
+        setSubmitting(form, false, SUBMIT_LABELS);
         if (result.code === 'email_vergeben') {
-            showErrors(form, ['email'], '', { email: CREATE_STAFF_MEMBER_ERROR_TEXTS.email_vergeben });
+            showErrors(form, FIELDS, ['email'], '', { email: CREATE_STAFF_MEMBER_ERROR_TEXTS.email_vergeben });
         } else {
-            showErrors(form, result.fields, CREATE_STAFF_MEMBER_ERROR_TEXTS[result.code]);
+            showErrors(form, FIELDS, result.fields, CREATE_STAFF_MEMBER_ERROR_TEXTS[result.code]);
         }
     }
 
@@ -98,46 +98,10 @@ function buildRoleOptions(roles: readonly StaffRoleOption[]): staffFormTemplate.
 function readInput(form: HTMLFormElement): Record<keyof CreateStaffMemberInput, string> {
     const data = new FormData(form);
     const text = (field: CreateStaffMemberField): string => {
-        const value = data.get(FIELD_NAMES[field]);
+        const value = data.get(FIELDS.names[field]);
         return typeof value === 'string' ? value : '';
     };
     return { firstName: text('firstName'), lastName: text('lastName'), email: text('email'), role: text('role'), password: text('password') };
-}
-
-/** Marks exactly `invalidFields`, clears all others and focuses the first invalid one. */
-function showErrors(
-    form: HTMLFormElement,
-    invalidFields: readonly CreateStaffMemberField[],
-    formMessage: string,
-    overrides: Partial<Record<CreateStaffMemberField, string>> = {},
-): void {
-    for (const [field, name] of Object.entries(FIELD_NAMES) as [CreateStaffMemberField, string][]) {
-        const element = form.elements.namedItem(name);
-        if (!(element instanceof HTMLElement)) continue;
-        setFieldError(element, invalidFields.includes(field) ? (overrides[field] ?? STAFF_MEMBER_FIELD_ERROR_TEXTS[field]) : null);
-    }
-
-    const formError = form.querySelector('#staff-create-error');
-    if (formError) formError.textContent = formMessage;
-
-    form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-}
-
-function setFieldError(field: HTMLElement, message: string | null): void {
-    const errorElement = document.getElementById(`${field.id}-error`);
-    if (errorElement) errorElement.textContent = message ?? '';
-    if (message === null) {
-        field.removeAttribute('aria-invalid');
-    } else {
-        field.setAttribute('aria-invalid', 'true');
-    }
-}
-
-function setSubmitting(form: HTMLFormElement, isSubmitting: boolean): void {
-    const submitButton = form.querySelector<HTMLButtonElement>('#staff-create-submit');
-    if (!submitButton) return;
-    submitButton.disabled = isSubmitting;
-    submitButton.textContent = isSubmitting ? 'Wird angelegt …' : 'Anlegen';
 }
 
 function togglePassword(form: HTMLFormElement, toggle: HTMLButtonElement): void {
